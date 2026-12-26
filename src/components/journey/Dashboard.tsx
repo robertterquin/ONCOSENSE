@@ -188,7 +188,9 @@ function Chart({ summary, weekly = false }: { summary: WeekSummary; weekly?: boo
             </Text>
           ) : selectedDay.energy === null && selectedDay.pain === null ? (
             <Text variant="caption" tone="muted">
-              No check-in recorded for this day
+              {weekly
+                ? 'No check-in recorded for this week'
+                : 'No check-in recorded for this day'}
             </Text>
           ) : null}
         </Animated.View>
@@ -302,6 +304,10 @@ export function ComingUp({
   /** "Follow-ups" after treatment. */
   title?: string;
 }) {
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? appointments : appointments.slice(0, 3);
+  const hiddenCount = appointments.length - visible.length;
+
   return (
     <Section
       title={title}
@@ -314,9 +320,8 @@ export function ComingUp({
         />
       }>
       {appointments.length ? (
-        appointments
-          .slice(0, 3)
-          .map((appointment) => (
+        <>
+          {visible.map((appointment) => (
             <ListRow
               key={appointment.id}
               icon="calendar"
@@ -329,7 +334,15 @@ export function ComingUp({
                 router.push({ pathname: '/journey/appointment', params: { id: appointment.id } })
               }
             />
-          ))
+          ))}
+          {appointments.length > 3 ? (
+            <ListRow
+              title={showAll ? 'Show fewer' : `Show ${hiddenCount} more`}
+              titleTone="action"
+              onPress={() => setShowAll((open) => !open)}
+            />
+          ) : null}
+        </>
       ) : (
         <ListRow
           title="No appointments yet"
@@ -469,12 +482,13 @@ export function Milestones({ milestones }: { milestones: Milestone[] }) {
               <IconButton
                 icon="heart"
                 accessibilityLabel={`Celebrate ${milestone.title}`}
-                onPress={() =>
+                onPress={() => {
+                  if (celebrate.isPending) return;
                   celebrate.mutate(milestone, {
                     onSuccess: () => showToast('Milestone celebrated', 'success'),
                     onError: (error) => showToast(error.message, 'error'),
-                  })
-                }
+                  });
+                }}
               />
             )
           }

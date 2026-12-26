@@ -6,6 +6,8 @@ import { newJourneyId } from '@/api/journey';
 import {
   Chip,
   DateRow,
+  EmptyState,
+  ErrorState,
   IconButton,
   LoadingState,
   PickerRow,
@@ -55,12 +57,35 @@ export default function TreatmentScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const treatments = useTreatments();
   const existing = treatments.data?.find((treatment) => treatment.id === id);
-  if (id && !existing) {
-    return (
-      <Screen sheet={{ title: 'Treatment', onCancel: close }}>
-        <LoadingState message="Loading the treatment" />
-      </Screen>
-    );
+  if (id) {
+    if (treatments.isPending) {
+      return (
+        <Screen sheet={{ title: 'Treatment', onCancel: close }}>
+          <LoadingState message="Loading the treatment" />
+        </Screen>
+      );
+    }
+    if (treatments.isError) {
+      return (
+        <Screen sheet={{ title: 'Treatment', onCancel: close }}>
+          <ErrorState
+            message="Couldn't load the treatment. Check your connection and try again."
+            onRetry={() => void treatments.refetch()}
+          />
+        </Screen>
+      );
+    }
+    if (!existing) {
+      return (
+        <Screen sheet={{ title: 'Treatment', onCancel: close }}>
+          <EmptyState
+            icon="pill"
+            title="Treatment not found"
+            message="It may have been deleted."
+          />
+        </Screen>
+      );
+    }
   }
   return <TreatmentForm existing={existing} />;
 }
@@ -71,12 +96,20 @@ function TreatmentForm({ existing }: { existing?: Treatment }) {
   const [type, setType] = useState<TreatmentType>(existing?.type ?? 'chemotherapy');
   const [name, setName] = useState(existing?.name ?? '');
   const [startDate, setStartDate] = useState(() => existing?.startDate ?? new Date());
-  const [totalSessions, setTotalSessions] = useState(existing?.totalSessions ?? 6);
+  const [maxDate] = useState(() => new Date());
+  const [totalSessions, setTotalSessions] = useState(
+    existing?.totalSessions && existing.totalSessions > 0 ? existing.totalSessions : 6,
+  );
   const [sideEffects, setSideEffects] = useState<string[]>(existing?.sideEffects ?? []);
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [isActive, setIsActive] = useState(existing?.isActive ?? true);
   const [nameError, setNameError] = useState<string | null>(null);
   const sessions = hasSessions(type);
+
+  const changeType = (nextType: TreatmentType) => {
+    setType(nextType);
+    if (hasSessions(nextType) && totalSessions < 1) setTotalSessions(6);
+  };
 
   const toggleEffect = (effect: string) =>
     setSideEffects((list) =>
@@ -144,7 +177,7 @@ function TreatmentForm({ existing }: { existing?: Treatment }) {
         <PickerRow
           label="Type"
           value={type}
-          onChange={setType}
+          onChange={changeType}
           options={TREATMENT_TYPES.map((option) => ({
             value: option,
             label: treatmentTypeLabel(option),
@@ -169,7 +202,7 @@ function TreatmentForm({ existing }: { existing?: Treatment }) {
           text={formatLongDate(startDate)}
           value={startDate}
           onChange={setStartDate}
-          maximumDate={new Date()}
+          maximumDate={maxDate}
         />
         {sessions ? (
           <ListRow

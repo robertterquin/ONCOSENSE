@@ -87,9 +87,20 @@ describe('milestones', () => {
     expect(treatmentMilestone(treatment, now)?.description).toBe('Chemo: Halfway there.');
     expect(treatmentMilestone({ ...treatment, completedSessions: 5 }, now)).toBeNull();
     expect(treatmentMilestone({ ...treatment, totalSessions: 0 }, now)).toBeNull();
+
+    // Threshold-crossing mode awards 25% and 75% even for 6-session courses.
+    const sixSession = { ...treatment, totalSessions: 6 };
+    expect(treatmentMilestone({ ...sixSession, completedSessions: 2 }, now, 1)?.title).toBe(
+      'A quarter of treatment done',
+    );
+    expect(treatmentMilestone({ ...sixSession, completedSessions: 5 }, now, 4)?.title).toBe(
+      'Three quarters of treatment done',
+    );
+    // Editing notes without incrementing sessions does not re-award.
+    expect(treatmentMilestone({ ...sixSession, completedSessions: 3 }, now, 3)).toBeNull();
   });
 
-  it('treats same title on the same day as a duplicate', () => {
+  it('treats same title on the same day as a duplicate, and session milestones as one-time', () => {
     const started = journeyStartedMilestone(now);
     const later = new Date(now);
     later.setHours(23);
@@ -100,6 +111,28 @@ describe('milestones', () => {
     nextDay.setDate(nextDay.getDate() + 1);
     expect(isDuplicateMilestone([started], { ...started, id: 'x', dateAchieved: nextDay })).toBe(
       false,
+    );
+
+    const halfway = treatmentMilestone(
+      {
+        id: 't1',
+        name: 'Chemo',
+        type: 'chemotherapy',
+        startDate: now,
+        endDate: null,
+        doctorName: null,
+        hospitalName: null,
+        notes: null,
+        totalSessions: 6,
+        completedSessions: 3,
+        sideEffects: [],
+        isActive: true,
+      },
+      now,
+      2,
+    )!;
+    expect(isDuplicateMilestone([halfway], { ...halfway, id: 'y', dateAchieved: nextDay })).toBe(
+      true,
     );
   });
 });

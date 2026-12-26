@@ -6,6 +6,8 @@ import { newJourneyId } from '@/api/journey';
 import {
   Chip,
   DateRow,
+  EmptyState,
+  ErrorState,
   ListRow,
   LoadingState,
   PickerRow,
@@ -21,6 +23,7 @@ import {
 } from '@/hooks/useJourney';
 import { confirm } from '@/lib/confirm';
 import { formatLongDate, formatTime, isSameDay } from '@/lib/dates';
+import { startOfDay } from '@/lib/selfCheck';
 import { showToast } from '@/stores/toastStore';
 import { space } from '@/theme/tokens';
 import type { Appointment } from '@/types/appointment';
@@ -41,12 +44,35 @@ export default function AppointmentScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const appointments = useAppointments();
   const existing = appointments.data?.find((appointment) => appointment.id === id);
-  if (id && !existing) {
-    return (
-      <Screen sheet={{ title: 'Appointment', onCancel: close }}>
-        <LoadingState message="Loading the appointment" />
-      </Screen>
-    );
+  if (id) {
+    if (appointments.isPending) {
+      return (
+        <Screen sheet={{ title: 'Appointment', onCancel: close }}>
+          <LoadingState message="Loading the appointment" />
+        </Screen>
+      );
+    }
+    if (appointments.isError) {
+      return (
+        <Screen sheet={{ title: 'Appointment', onCancel: close }}>
+          <ErrorState
+            message="Couldn't load the appointment. Check your connection and try again."
+            onRetry={() => void appointments.refetch()}
+          />
+        </Screen>
+      );
+    }
+    if (!existing) {
+      return (
+        <Screen sheet={{ title: 'Appointment', onCancel: close }}>
+          <EmptyState
+            icon="calendar"
+            title="Appointment not found"
+            message="It may have been deleted."
+          />
+        </Screen>
+      );
+    }
   }
   return <AppointmentForm existing={existing} />;
 }
@@ -57,14 +83,26 @@ function AppointmentForm({ existing }: { existing?: Appointment }) {
   const remove = useDeleteAppointment();
   const [title, setTitle] = useState(existing?.title ?? '');
   const [startsAt, setStartsAt] = useState(() => existing?.startsAt ?? defaultStart());
+  const [minDate] = useState(() => startOfDay(new Date()));
   const [location, setLocation] = useState(existing?.location ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [treatmentId, setTreatmentId] = useState(existing?.treatmentId ?? null);
   const [titleError, setTitleError] = useState<string | null>(null);
 
+  // If the linked treatment was deleted, fall back to "None" instead of showing a blank row.
+  const validTreatmentId =
+    treatmentId && treatments.data?.some((t) => t.id === treatmentId) ? treatmentId : null;
+
   const keepTime = (day: Date) => {
     const next = new Date(day);
     next.setHours(startsAt.getHours(), startsAt.getMinutes(), 0, 0);
+    // Picking "Today" after 9 AM shouldn't silently create a past appointment.
+    const now = new Date();
+    if (!existing && isSameDay(next, now) && next.getTime() < now.getTime()) {
+      const nextHour = now.getHours() + 1;
+      if (nextHour < 24) next.setHours(nextHour, 0, 0, 0);
+      else next.setHours(23, 55, 0, 0);
+    }
     setStartsAt(next);
   };
 
@@ -80,7 +118,7 @@ function AppointmentForm({ existing }: { existing?: Appointment }) {
         startsAt,
         location: location.trim() || null,
         notes: notes.trim() || null,
-        treatmentId,
+        treatmentId: treatments.data ? validTreatmentId : treatmentId,
       },
       {
         onSuccess: () => {
@@ -166,7 +204,7 @@ function AppointmentForm({ existing }: { existing?: Appointment }) {
           text={formatLongDate(startsAt)}
           value={startsAt}
           onChange={keepTime}
-          minimumDate={existing ? undefined : new Date()}
+          minimumDate={existing ? undefined : minDate}
         />
         <DateRow
           label="Time"
@@ -181,7 +219,7 @@ function AppointmentForm({ existing }: { existing?: Appointment }) {
         <Section>
           <PickerRow
             label="Part of a treatment"
-            value={treatmentId ?? NONE}
+            value={validTreatmentId ?? NONE}
             onChange={(value) => setTreatmentId(value === NONE ? null : value)}
             options={[
               { value: NONE, label: 'None' },

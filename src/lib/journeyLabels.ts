@@ -56,9 +56,14 @@ export const SLEEP = [
  * nothing was added. Values still at the quick mood's defaults count as not added.
  */
 export function checkInDetails(entry: JourneyEntry): string | null {
+  const sleepLabel =
+    entry.sleepQuality !== 3
+      ? SLEEP.find((option) => option.value === entry.sleepQuality)?.label.toLowerCase()
+      : null;
   const parts = [
     entry.painLevel > 0 ? `pain ${entry.painLevel}` : null,
     entry.energyLevel !== 5 ? `energy ${entry.energyLevel}` : null,
+    sleepLabel ? `sleep ${sleepLabel}` : null,
     entry.symptoms.length
       ? `${entry.symptoms.length} symptom${entry.symptoms.length === 1 ? '' : 's'}`
       : null,

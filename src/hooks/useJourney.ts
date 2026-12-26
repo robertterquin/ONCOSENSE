@@ -20,6 +20,7 @@ import {
   saveMilestone,
   saveTreatment,
 } from '@/api/journey';
+import { isSameDay } from '@/lib/dates';
 import {
   isDuplicateMilestone,
   journeyStartedMilestone,
@@ -101,16 +102,20 @@ function useJourneyCache() {
     appointments: queryKeys.appointments(userId),
   };
 
-  /** Saves a milestone unless one with the same title was already achieved that day. */
+  /** Saves a milestone unless already achieved; never fails the primary save if it errors. */
   const addMilestoneIfNew = async (milestone: Milestone) => {
-    const existing: Milestone[] =
-      queryClient.getQueryData<Milestone[]>(keys.milestones) ??
-      (await queryClient.fetchQuery({ queryKey: keys.milestones, queryFn: fetchMilestones }));
-    if (isDuplicateMilestone(existing, milestone)) return;
-    await saveMilestone(milestone);
-    queryClient.setQueryData<Milestone[]>(keys.milestones, (list = []) =>
-      [milestone, ...list].sort((a, b) => b.dateAchieved.getTime() - a.dateAchieved.getTime()),
-    );
+    try {
+      const existing: Milestone[] =
+        queryClient.getQueryData<Milestone[]>(keys.milestones) ??
+        (await queryClient.fetchQuery({ queryKey: keys.milestones, queryFn: fetchMilestones }));
+      if (isDuplicateMilestone(existing, milestone)) return;
+      await saveMilestone(milestone);
+      queryClient.setQueryData<Milestone[]>(keys.milestones, (list = []) =>
+        [milestone, ...list].sort((a, b) => b.dateAchieved.getTime() - a.dateAchieved.getTime()),
+      );
+    } catch {
+      // Secondary milestone write failed; keep the primary entry/treatment save successful.
+    }
   };
 
   return { queryClient, keys, addMilestoneIfNew };
@@ -153,8 +158,10 @@ export function useSaveJourneyEntry() {
       ].sort((a, b) => b.date.getTime() - a.date.getTime());
       queryClient.setQueryData(keys.entries, entries);
 
-      // Day streaks don't fit weekly check-ins after treatment.
-      const milestone = focus === 'finished' ? null : streakMilestone(entries);
+      // Day streaks don't fit weekly check-ins after treatment, and only trigger for today's entry.
+      const now = new Date();
+      const milestone =
+        focus === 'finished' || !isSameDay(entry.date, now) ? null : streakMilestone(entries, now);
       if (milestone) await addMilestoneIfNew(milestone);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.entries }),
@@ -180,15 +187,16 @@ export function useSaveTreatment() {
   const { queryClient, keys, addMilestoneIfNew } = useJourneyCache();
   return useMutation({
     mutationFn: async (treatment: Treatment) => {
-      const existed = (queryClient.getQueryData<Treatment[]>(keys.treatments) ?? []).some(
+      const previous = (queryClient.getQueryData<Treatment[]>(keys.treatments) ?? []).find(
         (t) => t.id === treatment.id,
       );
       await saveTreatment(treatment);
       queryClient.setQueryData<Treatment[]>(keys.treatments, (list = []) =>
-        existed ? list.map((t) => (t.id === treatment.id ? treatment : t)) : [...list, treatment],
+        previous ? list.map((t) => (t.id === treatment.id ? treatment : t)) : [...list, treatment],
       );
-      // Flutter only checks progress milestones when an existing treatment changes.
-      const milestone = existed ? treatmentMilestone(treatment) : null;
+      const milestone = previous
+        ? treatmentMilestone(treatment, new Date(), previous.completedSessions)
+        : null;
       if (milestone) await addMilestoneIfNew(milestone);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.treatments }),

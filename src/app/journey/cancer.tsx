@@ -18,6 +18,7 @@ export default function WhichCancerScreen() {
   const save = useSaveMyCancer();
 
   const pick = (id: string) => {
+    if (save.isPending) return;
     haptics.selection();
     save.mutate(id, {
       onSuccess: () => {

@@ -8,6 +8,8 @@ import {
   BottomActionBar,
   Button,
   Chip,
+  EmptyState,
+  ErrorState,
   Icon,
   ListRow,
   LoadingState,
@@ -41,6 +43,7 @@ const FIRST_SYMPTOMS = 10;
 export default function CheckInScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const entries = useJourneyEntries();
+  const [today] = useState(() => new Date());
   if (entries.isPending) {
     return (
       <Screen sheet={{ title: 'Check-in', onCancel: close }}>
@@ -48,15 +51,36 @@ export default function CheckInScreen() {
       </Screen>
     );
   }
+  if (entries.isError) {
+    return (
+      <Screen sheet={{ title: 'Check-in', onCancel: close }}>
+        <ErrorState
+          message="Couldn't load your check-ins. Check your connection and try again."
+          onRetry={() => void entries.refetch()}
+        />
+      </Screen>
+    );
+  }
   const list = entries.data ?? [];
   const existing = id
     ? list.find((entry) => entry.id === id)
-    : list.find((entry) => isSameDay(entry.date, new Date()));
+    : list.find((entry) => isSameDay(entry.date, today));
+  if (id && !existing) {
+    return (
+      <Screen sheet={{ title: 'Check-in', onCancel: close }}>
+        <EmptyState
+          icon="calendar"
+          title="Check-in not found"
+          message="It may have been deleted."
+        />
+      </Screen>
+    );
+  }
   // Mount the form once the entry being edited is known, so it starts with its values.
-  return <CheckInForm key={existing?.id ?? 'new'} existing={existing} />;
+  return <CheckInForm key={existing?.id ?? 'new'} existing={existing} today={today} />;
 }
 
-function CheckInForm({ existing }: { existing?: JourneyEntry }) {
+function CheckInForm({ existing, today }: { existing?: JourneyEntry; today: Date }) {
   const save = useSaveJourneyEntry();
   const remove = useDeleteJourneyEntry();
   const [mood, setMood] = useState<number | null>(existing?.moodLevel ?? null);
@@ -73,12 +97,12 @@ function CheckInForm({ existing }: { existing?: JourneyEntry }) {
   );
   // An older entry opens with what it recorded beyond the defaults.
   const [open, setOpen] = useState<Record<Part, boolean>>({
-    body: false,
-    sleep: false,
+    body: Boolean(existing && (existing.painLevel > 0 || existing.energyLevel !== 5)),
+    sleep: Boolean(existing && existing.sleepQuality !== 3),
     symptoms: Boolean(existing?.symptoms.length),
     note: Boolean(existing?.notes),
   });
-  const isToday = !existing || isSameDay(existing.date, new Date());
+  const isToday = !existing || isSameDay(existing.date, today);
 
   const toggleSymptom = (name: string) =>
     setSymptoms((list) =>

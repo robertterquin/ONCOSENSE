@@ -15,9 +15,10 @@ import { ApiError, check, currentUserId, requireUserId } from './errors';
 // every row), and deletes remove the row from Supabase (Flutter only removed it from
 // the device, so deleted items came back on the next load).
 
-/** Ids are the creation time in milliseconds, plus an optional suffix (same format as Flutter). */
+/** Collision-resistant IDs (millisecond timestamp + random token, with optional suffix). */
 export function newJourneyId(suffix?: string): string {
-  const id = String(Date.now());
+  const rand = Math.random().toString(36).slice(2, 8);
+  const id = `${Date.now()}_${rand}`;
   return suffix ? `${id}_${suffix}` : id;
 }
 

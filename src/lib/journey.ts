@@ -16,7 +16,7 @@ export function currentStreak(entries: JourneyEntry[], now: Date = new Date()): 
   if (entries.length === 0) return 0;
   let streak = 0;
   let checkDate = now;
-  for (let i = 0; i < 365; i++) {
+  for (let i = 0; i <= 365; i++) {
     if (entryForDate(entries, checkDate)) {
       streak++;
       checkDate = addDays(checkDate, -1);
@@ -181,10 +181,17 @@ export function weekSummaryText(summary: WeekSummary, period = 'Last 7 days'): s
 
 // ---- Milestones ----
 
-/** Flutter skips a milestone if one with the same title was already achieved that day. */
+/**
+ * Skips a duplicate milestone: treatment progress milestones are awarded once per
+ * treatment/percentage (any date); personal/streak milestones skip same-day duplicates.
+ */
 export function isDuplicateMilestone(existing: Milestone[], milestone: Milestone): boolean {
-  return existing.some(
-    (m) => m.title === milestone.title && isSameDay(m.dateAchieved, milestone.dateAchieved),
+  return existing.some((m) =>
+    milestone.type === 'sessionComplete'
+      ? m.type === 'sessionComplete' &&
+        m.title === milestone.title &&
+        m.description === milestone.description
+      : m.title === milestone.title && isSameDay(m.dateAchieved, milestone.dateAchieved),
   );
 }
 
@@ -231,13 +238,28 @@ export function streakMilestone(entries: JourneyEntry[], now: Date = new Date())
   );
 }
 
-/** The progress milestone (25/50/75/100%) a treatment just reached, if any. */
-export function treatmentMilestone(treatment: Treatment, now: Date = new Date()): Milestone | null {
-  if (treatment.totalSessions === 0) return null;
+/**
+ * The progress milestone (25/50/75/100%) a treatment just reached, if any. When
+ * `previousCompleted` is supplied, matches the highest threshold crossed by this increment
+ * (so non-multiple-of-4 totals like 6 sessions still award 25% and 75%).
+ */
+export function treatmentMilestone(
+  treatment: Treatment,
+  now: Date = new Date(),
+  previousCompleted?: number,
+): Milestone | null {
+  if (treatment.totalSessions <= 0) return null;
   const progress = treatmentProgress(treatment);
-  const template = TREATMENT_MILESTONES.find(
-    (t) => progress >= t.percent && progress < t.percent + 1,
-  );
+  let template: (typeof TREATMENT_MILESTONES)[number] | undefined;
+  if (previousCompleted !== undefined) {
+    if (treatment.completedSessions <= previousCompleted) return null;
+    const prevProgress = (previousCompleted / treatment.totalSessions) * 100;
+    template = [...TREATMENT_MILESTONES]
+      .reverse()
+      .find((t) => prevProgress < t.percent && progress >= t.percent);
+  } else {
+    template = TREATMENT_MILESTONES.find((t) => progress >= t.percent && progress < t.percent + 1);
+  }
   if (!template) return null;
   return newMilestone(
     `${now.getTime()}_treatment_${treatment.id}_${template.percent}`,
