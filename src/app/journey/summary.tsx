@@ -9,6 +9,7 @@ import {
   Banner,
   BottomActionBar,
   Button,
+  ErrorState,
   IconButton,
   ListRow,
   LoadingState,
@@ -21,8 +22,15 @@ import {
   TextField,
 } from '@/components/ui';
 import { useBookmarkedQuestions } from '@/hooks/useBookmarks';
+import { useMyCancer } from '@/hooks/useCancerInfo';
 import { useFocus } from '@/hooks/useFocus';
-import { useAppointments, useJourneyEntries, useTreatments } from '@/hooks/useJourney';
+import {
+  useAppointments,
+  useJourneyEntries,
+  useJourneySetup,
+  useTreatments,
+} from '@/hooks/useJourney';
+import { useNow } from '@/hooks/useNow';
 import { haptics } from '@/lib/haptics';
 import { buildSummary, summaryHtml, summarySections } from '@/lib/summary';
 import { useUser } from '@/stores/authStore';
@@ -37,9 +45,53 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/journ
 
 type Range = '30' | '90';
 
+/**
+ * On web, `expo-print`'s `Print.printAsync({ html })` ignores `html` and calls
+ * `window.print()` on the live React Native Web UI. Render the report inside a hidden
+ * iframe and print that document instead.
+ */
+function printHtmlOnWeb(html: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (typeof document === 'undefined') {
+      reject(new Error('Printing is not available in this browser'));
+      return;
+    }
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    const cleanup = () => {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    };
+    iframe.onload = () => {
+      const win = iframe.contentWindow;
+      if (!win) {
+        cleanup();
+        reject(new Error('Could not open print preview'));
+        return;
+      }
+      win.onafterprint = cleanup;
+      win.focus();
+      win.print();
+      // Fallback cleanup in case the browser doesn't fire onafterprint.
+      setTimeout(cleanup, 60_000);
+      resolve();
+    };
+    iframe.srcdoc = html;
+    document.body.appendChild(iframe);
+  });
+}
+
 export default function SummaryScreen() {
   const user = useUser();
   const focus = useFocus();
+  const myCancer = useMyCancer();
+  const setup = useJourneySetup();
+  const now = useNow(60_000);
   const entries = useJourneyEntries();
   const treatments = useTreatments();
   const appointments = useAppointments();
@@ -61,11 +113,33 @@ export default function SummaryScreen() {
     );
   }
 
+  const failed =
+    (entries.isError && !entries.data) ||
+    (treatments.isError && !treatments.data) ||
+    (appointments.isError && !appointments.data);
+  if (failed) {
+    return (
+      <Screen back={{ label: 'Journey', onPress: close }} title="Summary for your doctor">
+        <ErrorState
+          message="Couldn't load your summary data. Check your connection and try again."
+          onRetry={() => {
+            void entries.refetch();
+            void treatments.refetch();
+            void appointments.refetch();
+          }}
+        />
+      </Screen>
+    );
+  }
+
   const summary = buildSummary({
     name: userDisplayName(user),
     focus,
+    cancerName: myCancer?.name ?? null,
+    diagnosisDate: setup.diagnosisDate,
+    cancerFreeDate: setup.cancerFreeDate,
     days: Number(range),
-    now: new Date(),
+    now,
     entries: entries.data ?? [],
     treatments: treatments.data ?? [],
     appointments: appointments.data ?? [],
@@ -73,7 +147,7 @@ export default function SummaryScreen() {
     questions,
   });
   const sections = summarySections(summary);
-  const notesAvailable = (entries.data ?? []).some((entry) => entry.notes);
+  const notesAvailable = summary.notesInRange;
 
   const addQuestion = () => {
     const trimmed = questionInput.trim();
@@ -97,9 +171,14 @@ export default function SummaryScreen() {
       return;
     }
     const merged = Array.from(new Set([...questions, ...saved]));
+    const added = merged.length - questions.length;
     setQuestions(merged);
-    showToast(`Added ${saved.length} question${saved.length === 1 ? '' : 's'}`);
-    haptics.success();
+    if (added === 0) {
+      showToast('Your saved questions are already added.');
+    } else {
+      showToast(`Added ${added} question${added === 1 ? '' : 's'}`, 'success');
+      haptics.success();
+    }
   };
 
   const share = async () => {
@@ -107,7 +186,7 @@ export default function SummaryScreen() {
     try {
       const html = summaryHtml(summary);
       if (Platform.OS === 'web') {
-        await Print.printAsync({ html });
+        await printHtmlOnWeb(html);
         return;
       }
       const { uri } = await Print.printToFileAsync({ html });
@@ -159,7 +238,7 @@ export default function SummaryScreen() {
               label="Average pain"
               value={`${summary.averages.pain}`}
               detail={summary.trend ? `Trend: ${summary.trend.pain}` : 'out of 10'}
-              valueTone={summary.trend?.pain === 'worse' ? 'danger' : 'ink'}
+              valueTone={summary.trend?.pain === 'worse' ? 'sunInk' : 'ink'}
             />
             <StatTile
               label="Average energy"

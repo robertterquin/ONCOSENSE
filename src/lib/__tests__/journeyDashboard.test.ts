@@ -329,5 +329,24 @@ describe('summary for the doctor', () => {
     expect(html).toContain('How can I manage peripheral neuropathy?');
     expect(html).toContain('Average pain');
     expect(html).toContain('Average energy');
+    expect(html).toContain('white-space: pre-wrap');
+  });
+
+  it('includes cancer context and checks notes within the chosen window', () => {
+    const withCancer = buildSummary({
+      ...input,
+      cancerName: 'Breast cancer',
+      diagnosisDate: new Date(2026, 6, 1),
+      entries: [
+        entry(new Date(2026, 9, 20), { painLevel: 1, energyLevel: 8 }),
+        entry(new Date(2026, 7, 1), { notes: 'Old note outside 30-day range' }),
+      ],
+    });
+    expect(withCancer.notesInRange).toBe(false);
+    expect(summarySections(withCancer)[0].rows).toContainEqual({
+      label: 'Cancer',
+      value: 'Breast cancer',
+    });
+    expect(summaryHtml(withCancer)).toContain('Breast cancer');
   });
 });

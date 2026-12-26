@@ -14,6 +14,9 @@ import { MOODS, SLEEP } from './journeyLabels';
 type SummaryInput = {
   name: string;
   focus: JourneyFocus | null;
+  cancerName?: string | null;
+  diagnosisDate?: Date | null;
+  cancerFreeDate?: Date | null;
   days: number;
   now: Date;
   entries: JourneyEntry[];
@@ -27,10 +30,15 @@ type Trend = 'better' | 'worse' | 'about the same';
 
 export type Summary = {
   name: string;
+  focus: JourneyFocus | null;
   focusLabel: string | null;
+  cancerName: string | null;
+  diagnosisDate: Date | null;
+  cancerFreeDate: Date | null;
   from: Date;
   to: Date;
   checkIns: number;
+  notesInRange: boolean;
   averages: { mood: number; pain: number; energy: number; sleep: number } | null;
   /** Second half of the range compared with the first; null with too few check-ins. */
   trend: { pain: Trend; energy: Trend } | null;
@@ -86,12 +94,19 @@ export function buildSummary(input: SummaryInput): Summary {
         }
       : null;
 
+  const notesEntries = inRange.filter((entry) => Boolean(entry.notes?.trim()));
+
   return {
     name: input.name,
+    focus: input.focus,
     focusLabel: FOCUS_OPTIONS.find((option) => option.value === input.focus)?.title ?? null,
+    cancerName: input.cancerName ?? null,
+    diagnosisDate: input.diagnosisDate ?? null,
+    cancerFreeDate: input.cancerFreeDate ?? null,
     from,
     to,
     checkIns: inRange.length,
+    notesInRange: notesEntries.length > 0,
     averages,
     trend,
     symptoms: mostCommonSymptoms(inRange).slice(0, 5),
@@ -118,9 +133,10 @@ export function buildSummary(input: SummaryInput): Summary {
         where: appointment.location,
       })),
     notes: input.includeNotes
-      ? inRange
-          .filter((entry) => entry.notes)
-          .map((entry) => ({ date: formatShortDate(entry.date), text: entry.notes! }))
+      ? notesEntries.map((entry) => ({
+          date: formatShortDate(entry.date),
+          text: entry.notes!.trim(),
+        }))
       : [],
     questions: input.questions?.filter((q) => q.trim().length > 0) ?? [],
   };
@@ -141,12 +157,22 @@ export function summarySections(summary: Summary): { title: string; rows: Summar
   const range = isSameDay(summary.from, summary.to)
     ? formatLongDate(summary.to)
     : `${formatLongDate(summary.from)} to ${formatLongDate(summary.to)}`;
+  const weekly = summary.focus === 'finished';
+  const countUnit = (count: number) =>
+    weekly ? `${count} check-in${count === 1 ? '' : 's'}` : `${count} day${count === 1 ? '' : 's'}`;
   const sections: { title: string; rows: SummaryRow[] }[] = [
     {
       title: 'About',
       rows: [
         { label: 'Name', value: summary.name },
+        ...(summary.cancerName ? [{ label: 'Cancer', value: summary.cancerName }] : []),
         ...(summary.focusLabel ? [{ label: 'Focus', value: summary.focusLabel }] : []),
+        ...(summary.diagnosisDate
+          ? [{ label: 'Treatment started', value: formatShortDate(summary.diagnosisDate) }]
+          : []),
+        ...(summary.cancerFreeDate
+          ? [{ label: 'Treatment finished', value: formatShortDate(summary.cancerFreeDate) }]
+          : []),
         { label: 'Covers', detail: range },
       ],
     },
@@ -154,7 +180,7 @@ export function summarySections(summary: Summary): { title: string; rows: Summar
       title: 'Check-ins',
       rows: summary.averages
         ? [
-            { label: 'Days logged', value: String(summary.checkIns) },
+            { label: weekly ? 'Check-ins logged' : 'Days logged', value: String(summary.checkIns) },
             {
               label: 'Mood',
               value: `${summary.averages.mood} of 5, ${moodWord(summary.averages.mood)}`,
@@ -178,7 +204,7 @@ export function summarySections(summary: Summary): { title: string; rows: Summar
       title: 'Most common symptoms',
       rows: summary.symptoms.map(([name, count]) => ({
         label: sentenceCase(name),
-        value: `${count} day${count === 1 ? '' : 's'}`,
+        value: countUnit(count),
       })),
     });
   }
@@ -271,6 +297,7 @@ export function summaryHtml(summary: Summary): string {
     </div>`
     : `<div class="empty-notice">No check-ins recorded during this period.</div>`;
 
+  const weekly = summary.focus === 'finished';
   const symptomsHtml = summary.symptoms.length
     ? `
     <div class="section-card">
@@ -279,11 +306,14 @@ export function summaryHtml(summary: Summary): string {
         ${summary.symptoms
           .map(([name, count]) => {
             const pct = Math.min(100, Math.round((count / Math.max(1, summary.checkIns)) * 100));
+            const countText = weekly
+              ? `${count} check-in${count === 1 ? '' : 's'}`
+              : `${count} day${count === 1 ? '' : 's'}`;
             return `
             <div class="symptom-item">
               <div class="symptom-header">
-                <span class="symptom-name">${escapeHtml(name)}</span>
-                <span class="symptom-meta">${count} day${count === 1 ? '' : 's'} (${pct}%)</span>
+                <span class="symptom-name">${escapeHtml(sentenceCase(name))}</span>
+                <span class="symptom-meta">${countText} (${pct}%)</span>
               </div>
               <div class="bar-track">
                 <div class="bar-fill" style="width: ${pct}%;"></div>
@@ -564,6 +594,9 @@ export function summaryHtml(summary: Summary): string {
     color: ${p.action};
     margin-right: 8px;
   }
+  .note-text {
+    white-space: pre-wrap;
+  }
   .empty-notice {
     padding: 16px;
     color: ${p.muted};
@@ -594,9 +627,23 @@ export function summaryHtml(summary: Summary): string {
         <span class="info-label">Patient</span>
         <span class="info-val">${escapeHtml(summary.name)}</span>
       </div>
+      ${
+        summary.cancerName
+          ? `<div class="info-col">
+        <span class="info-label">Cancer</span>
+        <span class="info-val">${escapeHtml(summary.cancerName)}</span>
+      </div>`
+          : ''
+      }
       <div class="info-col">
         <span class="info-label">Focus</span>
-        <span class="info-val">${escapeHtml(summary.focusLabel ?? 'General Tracking')}</span>
+        <span class="info-val">${escapeHtml(summary.focusLabel ?? 'General Tracking')}${
+          summary.cancerFreeDate
+            ? ` (finished ${escapeHtml(formatShortDate(summary.cancerFreeDate))})`
+            : summary.diagnosisDate
+              ? ` (started ${escapeHtml(formatShortDate(summary.diagnosisDate))})`
+              : ''
+        }</span>
       </div>
       <div class="info-col">
         <span class="info-label">Reporting period</span>
