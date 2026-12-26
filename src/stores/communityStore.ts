@@ -9,6 +9,8 @@ import { persistStorage } from '@/lib/storage';
 type CommunityStore = {
   anonymousByDefault: boolean;
   setAnonymousByDefault: (value: boolean) => void;
+  /** Resets to anonymous posting on sign-out or account switch. */
+  reset: () => void;
 };
 
 export const useCommunityStore = create<CommunityStore>()(
@@ -16,6 +18,7 @@ export const useCommunityStore = create<CommunityStore>()(
     (set) => ({
       anonymousByDefault: true,
       setAnonymousByDefault: (anonymousByDefault) => set({ anonymousByDefault }),
+      reset: () => set({ anonymousByDefault: true }),
     }),
     { name: 'community', storage: persistStorage, version: 1 },
   ),

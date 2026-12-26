@@ -1,5 +1,9 @@
+import type { User } from '@supabase/supabase-js';
+
+import { useAuthStore } from '../authStore';
 import { useHabitsStore } from '../habitsStore';
 
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/haptics', () => ({
   haptics: {
     selection: jest.fn(),
@@ -12,7 +16,8 @@ jest.mock('@/lib/haptics', () => ({
 
 describe('habitsStore', () => {
   beforeEach(() => {
-    useHabitsStore.setState({ completedByDate: {} });
+    useAuthStore.setState({ user: null });
+    useHabitsStore.setState({ completedByDate: {}, chosenHabits: null, smoker: null, ownerId: null });
     jest.clearAllMocks();
   });
 
@@ -44,5 +49,20 @@ describe('habitsStore', () => {
     expect(useHabitsStore.getState().completedByDate['2026-10-02']).toEqual(['a']);
     useHabitsStore.getState().toggleOnce('hpv');
     expect(useHabitsStore.getState().isDone('hpv')).toBe(true);
+  });
+
+  it('keeps completions off disk while signed in, and persists them for guests', () => {
+    const written = () => {
+      const raw = localStorage.getItem('prevention-habits');
+      return raw ? JSON.parse(raw).state : null;
+    };
+
+    useAuthStore.setState({ user: { id: 'u1' } as User });
+    useHabitsStore.getState().toggleDone('h1', new Date(2026, 9, 28));
+    expect(written()).not.toHaveProperty('completedByDate');
+
+    useAuthStore.setState({ user: null });
+    useHabitsStore.getState().toggleDone('h2', new Date(2026, 9, 29));
+    expect(written()).toHaveProperty('completedByDate.2026-10-29');
   });
 });

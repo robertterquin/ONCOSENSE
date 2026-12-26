@@ -14,6 +14,7 @@ import {
 } from '@/api/auth';
 import { uploadProfilePicture } from '@/api/profilePicture';
 import { focusFromMetadata } from '@/lib/focus';
+import { clearAccountNotifications } from '@/lib/notifications/service';
 import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/stores/authStore';
 import { showToast } from '@/stores/toastStore';
@@ -76,6 +77,7 @@ export function useSignOut() {
         // Offline or expired session: still clear the local Supabase token.
         await signOut('local').catch(() => undefined);
       } finally {
+        await clearAccountNotifications();
         useAuthStore.getState().clear();
         queryClient.clear();
       }
@@ -137,7 +139,8 @@ export function useDeleteAccount() {
     mutationFn: async () => {
       await deleteAccount();
       // The server already removed the user; drop only the local session so we don't hit
-      // a guaranteed-401 network sign-out, then clear device state and query cache.
+      // a guaranteed-401 network sign-out, then cancel reminders and clear local state.
+      await clearAccountNotifications();
       await signOut('local').catch(() => undefined);
       useAuthStore.getState().clear();
       queryClient.clear();

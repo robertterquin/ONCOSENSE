@@ -53,7 +53,7 @@ export function useTreatments() {
   return useQuery({ queryKey: queryKeys.treatments(userId), queryFn: fetchTreatments });
 }
 
-let appointmentRemindersSynced = false;
+let syncedAppointmentsForUser: string | null = null;
 
 /** Appointments, soonest first. Empty until the appointments table exists. */
 export function useAppointments() {
@@ -63,12 +63,16 @@ export function useAppointments() {
     queryFn: fetchAppointments,
     enabled: userId !== null,
   });
-  // A new phone (or a reinstall) has no reminders yet: set them once per session.
+  // A new phone (or a reinstall, or switching accounts) has no reminders yet: set them once per signed-in user.
   useEffect(() => {
-    if (!query.data || appointmentRemindersSynced) return;
-    appointmentRemindersSynced = true;
+    if (!userId) {
+      syncedAppointmentsForUser = null;
+      return;
+    }
+    if (!query.data || syncedAppointmentsForUser === userId) return;
+    syncedAppointmentsForUser = userId;
     for (const appointment of query.data) void scheduleAppointmentReminder(appointment);
-  }, [query.data]);
+  }, [query.data, userId]);
   return query;
 }
 

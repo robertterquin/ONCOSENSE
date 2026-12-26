@@ -64,7 +64,7 @@ export type FollowStatus = {
   changeNoted: Date | null;
 };
 
-let reminderSynced = false;
+let syncedReminderForUser: string | null | undefined = undefined;
 
 /**
  * The cancers someone follows (their own list, or the defaults for their sex and age). A
@@ -95,13 +95,14 @@ export function useSelfChecks(now: Date = new Date()) {
   const state = useSelfCheckStore();
 
   // The reminder is scheduled at start-up before the guides load; once they have,
-  // move it to the real due day (once per app session).
+  // move it to the real due day (once per signed-in user or guest session).
+  const userId = user?.id ?? null;
   useEffect(() => {
-    if (guides.data?.length && !reminderSynced) {
-      reminderSynced = true;
+    if (guides.data?.length && syncedReminderForUser !== userId) {
+      syncedReminderForUser = userId;
       void rescheduleSelfCheckReminder();
     }
-  }, [guides.data]);
+  }, [guides.data, userId]);
 
   const all = (guides.data ?? []).filter((guide) =>
     cancerAppliesToSex(cancerKeyword(guide.cancerType), gender),

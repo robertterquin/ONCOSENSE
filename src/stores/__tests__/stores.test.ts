@@ -121,7 +121,11 @@ describe('self-check store', () => {
 });
 
 describe('community store', () => {
-  it('posts anonymously by default', () => {
+  it('posts anonymously by default and resets on sign-out', () => {
+    expect(useCommunityStore.getState().anonymousByDefault).toBe(true);
+    useCommunityStore.getState().setAnonymousByDefault(false);
+    expect(useCommunityStore.getState().anonymousByDefault).toBe(false);
+    useCommunityStore.getState().reset();
     expect(useCommunityStore.getState().anonymousByDefault).toBe(true);
   });
 });

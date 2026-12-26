@@ -15,10 +15,12 @@ export const queryKeys = {
   resourcesByCategory: ['resources', 'byCategory'] as const,
   resourcesByType: (type: ResourceType) => ['resources', 'type', type] as const,
 
-  questions: (filters: QuestionFilters = {}) => ['forum', 'questions', filters] as const,
-  allQuestions: ['forum', 'questions'] as const,
-  question: (id: string) => ['forum', 'question', id] as const,
-  answers: (questionId: string) => ['forum', 'answers', questionId] as const,
+  questions: (userId: string | null, filters: QuestionFilters = {}) =>
+    ['forum', userId, 'questions', filters] as const,
+  allQuestions: (userId: string | null) => ['forum', userId, 'questions'] as const,
+  question: (userId: string | null, id: string) => ['forum', userId, 'question', id] as const,
+  answers: (userId: string | null, questionId: string) =>
+    ['forum', userId, 'answers', questionId] as const,
   questionUpvoted: (userId: string | null, id: string) =>
     ['forum', 'upvoted', userId, 'question', id] as const,
   answerUpvoted: (userId: string | null, id: string) =>

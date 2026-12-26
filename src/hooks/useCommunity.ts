@@ -24,21 +24,23 @@ import { queryKeys } from './queryKeys';
 // Replaces lib/providers/forum_provider.dart.
 
 export function useQuestions(filters: QuestionFilters = {}) {
+  const userId = useUserId();
   return useQuery({
-    queryKey: queryKeys.questions(filters),
+    queryKey: queryKeys.questions(userId, filters),
     queryFn: () => fetchQuestions(filters),
   });
 }
 
 export function useQuestion(questionId: string) {
   const queryClient = useQueryClient();
+  const userId = useUserId();
   return useQuery({
-    queryKey: queryKeys.question(questionId),
+    queryKey: queryKeys.question(userId, questionId),
     queryFn: () => fetchQuestion(questionId),
     // Opened from a list: show that copy instantly, then refresh (Flutter's initialQuestion).
     initialData: () => {
       for (const [, list] of queryClient.getQueriesData<Question[]>({
-        queryKey: queryKeys.allQuestions,
+        queryKey: queryKeys.allQuestions(userId),
       })) {
         const found = list?.find((question) => question.id === questionId);
         if (found) return found;
@@ -50,8 +52,9 @@ export function useQuestion(questionId: string) {
 }
 
 export function useAnswers(questionId: string) {
+  const userId = useUserId();
   return useQuery({
-    queryKey: queryKeys.answers(questionId),
+    queryKey: queryKeys.answers(userId, questionId),
     queryFn: () => fetchAnswers(questionId),
     enabled: Boolean(questionId),
   });
@@ -73,25 +76,27 @@ export function useHasUpvotedAnswer(answerId: string) {
   });
 }
 
-function invalidateQuestions(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: queryKeys.allQuestions });
+function invalidateQuestions(queryClient: QueryClient, userId: string | null) {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.allQuestions(userId) });
 }
 
 export function useAskQuestion() {
   const queryClient = useQueryClient();
+  const userId = useUserId();
   return useMutation({
     mutationFn: createQuestion,
-    onSuccess: () => invalidateQuestions(queryClient),
+    onSuccess: () => invalidateQuestions(queryClient, userId),
   });
 }
 
 export function useDeleteQuestion() {
   const queryClient = useQueryClient();
+  const userId = useUserId();
   return useMutation({
     mutationFn: deleteQuestion,
     onSuccess: (_result, questionId) => {
-      queryClient.removeQueries({ queryKey: queryKeys.question(questionId) });
-      return invalidateQuestions(queryClient);
+      queryClient.removeQueries({ queryKey: queryKeys.question(userId, questionId) });
+      return invalidateQuestions(queryClient, userId);
     },
   });
 }
@@ -105,11 +110,12 @@ export function useToggleQuestionUpvote(questionId: string) {
   const adjustCounts = (delta: number) => {
     const update = (question: Question) =>
       question.id === questionId ? { ...question, upvotes: question.upvotes + delta } : question;
-    queryClient.setQueryData<Question | null>(queryKeys.question(questionId), (question) =>
+    queryClient.setQueryData<Question | null>(queryKeys.question(userId, questionId), (question) =>
       question ? update(question) : question,
     );
-    queryClient.setQueriesData<Question[]>({ queryKey: queryKeys.allQuestions }, (questions) =>
-      questions?.map(update),
+    queryClient.setQueriesData<Question[]>(
+      { queryKey: queryKeys.allQuestions(userId) },
+      (questions) => questions?.map(update),
     );
   };
 
@@ -129,14 +135,15 @@ export function useToggleQuestionUpvote(questionId: string) {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: upvotedKey });
-      queryClient.invalidateQueries({ queryKey: queryKeys.question(questionId) });
-      return invalidateQuestions(queryClient);
+      queryClient.invalidateQueries({ queryKey: queryKeys.question(userId, questionId) });
+      return invalidateQuestions(queryClient, userId);
     },
   });
 }
 
 export function usePostAnswer(questionId: string) {
   const queryClient = useQueryClient();
+  const userId = useUserId();
   return useMutation({
     mutationFn: (input: {
       content: string;
@@ -144,21 +151,22 @@ export function usePostAnswer(questionId: string) {
       parentAnswerId?: string | null;
     }) => createAnswer({ questionId, ...input }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.answers(questionId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.question(questionId) });
-      return invalidateQuestions(queryClient);
+      queryClient.invalidateQueries({ queryKey: queryKeys.answers(userId, questionId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.question(userId, questionId) });
+      return invalidateQuestions(queryClient, userId);
     },
   });
 }
 
 export function useDeleteAnswer(questionId: string) {
   const queryClient = useQueryClient();
+  const userId = useUserId();
   return useMutation({
     mutationFn: (answerId: string) => deleteAnswer(answerId, questionId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.answers(questionId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.question(questionId) });
-      return invalidateQuestions(queryClient);
+      queryClient.invalidateQueries({ queryKey: queryKeys.answers(userId, questionId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.question(userId, questionId) });
+      return invalidateQuestions(queryClient, userId);
     },
   });
 }
@@ -168,7 +176,7 @@ export function useToggleAnswerUpvote(questionId: string, answerId: string) {
   const queryClient = useQueryClient();
   const userId = useUserId();
   const upvotedKey = queryKeys.answerUpvoted(userId, answerId);
-  const answersKey = queryKeys.answers(questionId);
+  const answersKey = queryKeys.answers(userId, questionId);
 
   const adjustCount = (delta: number) =>
     queryClient.setQueryData<Answer[]>(answersKey, (answers) =>

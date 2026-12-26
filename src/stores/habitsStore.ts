@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware';
 import { haptics } from '@/lib/haptics';
 import type { Smoker } from '@/lib/habits';
 import { persistStorage } from '@/lib/storage';
+import { useAuthStore } from '@/stores/authStore';
 
 export function toDayKey(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -13,6 +14,8 @@ export function toDayKey(date: Date = new Date()): string {
 }
 
 type HabitsStore = {
+  /** Account ID that `chosenHabits` and `smoker` belong to (null for a guest). */
+  ownerId: string | null;
   /** Map of 'YYYY-MM-DD' -> array of habit IDs completed on that date. */
   completedByDate: Record<string, string[]>;
   // shortcut: picks and the smoking answer stay on this phone; move them to the account's metadata if people ask for them on a second phone.
@@ -38,11 +41,13 @@ type HabitsStore = {
 export const useHabitsStore = create<HabitsStore>()(
   persist(
     (set, get) => ({
+      ownerId: null,
       completedByDate: {},
       chosenHabits: null,
       smoker: null,
-      setChosenHabits: (ids) => set({ chosenHabits: ids }),
-      setSmoker: (smoker) => set({ smoker }),
+      setChosenHabits: (ids) =>
+        set({ chosenHabits: ids, ownerId: useAuthStore.getState().user?.id ?? null }),
+      setSmoker: (smoker) => set({ smoker, ownerId: useAuthStore.getState().user?.id ?? null }),
 
       toggleDone: (habitId, date = new Date()) => {
         const key = toDayKey(date);
@@ -100,13 +105,23 @@ export const useHabitsStore = create<HabitsStore>()(
     {
       name: 'prevention-habits',
       storage: persistStorage,
-      version: 2,
+      version: 3,
       migrate: (persisted) => {
         const state = { ...(persisted as Partial<HabitsStore>) };
         // 2: saved habits are gone (design refresh Phase 27).
         delete (state as { bookmarkedHabits?: unknown }).bookmarkedHabits;
-        return state as HabitsStore;
+        // 3: track which account owns local picks/smoking status.
+        return { ownerId: null, ...state } as HabitsStore;
       },
+      partialize: (state) =>
+        useAuthStore.getState().user
+          ? // Signed in: completions live in the account; only device picks stay on disk.
+            {
+              ownerId: state.ownerId,
+              chosenHabits: state.chosenHabits,
+              smoker: state.smoker,
+            }
+          : state,
     },
   ),
 );

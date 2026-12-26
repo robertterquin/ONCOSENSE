@@ -16,10 +16,17 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { ToastHost } from '@/components/ui';
 import { focusFromMetadata } from '@/lib/focus';
 import { clearHabits, startHabitSync, syncHabits } from '@/lib/habitSync';
-import { initializeNotifications, startNotificationListeners } from '@/lib/notifications/service';
+import {
+  clearAccountNotifications,
+  initializeNotifications,
+  startNotificationListeners,
+} from '@/lib/notifications/service';
 import { queryClient } from '@/lib/queryClient';
 import { clearSelfChecks, startSelfCheckSync, syncSelfChecks } from '@/lib/selfCheckSync';
 import { startAuthListener, useAuthStore, useUserId } from '@/stores/authStore';
+import { useCommunityStore } from '@/stores/communityStore';
+import { useHabitsStore } from '@/stores/habitsStore';
+import { useSelfCheckStore } from '@/stores/selfCheckStore';
 import { useDesign } from '@/theme/useTheme';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -52,18 +59,36 @@ export default function RootLayout() {
   useEffect(() => startSelfCheckSync(), []);
   useEffect(() => startHabitSync(), []);
 
-  // Self-checks and habits follow the account: load them at sign-in, drop them at sign-out.
-  const wasSignedIn = useRef(false);
+  // Self-checks, habits, community prefs and reminders follow the account: load them at
+  // sign-in, and wipe all previous-user state on sign-out, account switch, or an expired
+  // session detected at launch.
+  const previousUserId = useRef<string | null>(null);
   useEffect(() => {
-    if (userId) {
-      void syncSelfChecks();
-      void syncHabits();
-    } else if (wasSignedIn.current) {
+    if (!sessionRestored) return;
+    const prev = previousUserId.current;
+    const wipeLocalAccountState = () => {
       clearSelfChecks();
       clearHabits();
+      useCommunityStore.getState().reset();
+      void clearAccountNotifications();
+      queryClient.clear();
+    };
+
+    if (userId) {
+      if (prev && prev !== userId) {
+        wipeLocalAccountState();
+      }
+      void syncSelfChecks();
+      void syncHabits();
+    } else if (
+      prev !== null ||
+      useSelfCheckStore.getState().ownerId !== null ||
+      useHabitsStore.getState().ownerId !== null
+    ) {
+      wipeLocalAccountState();
     }
-    wasSignedIn.current = userId !== null;
-  }, [userId]);
+    previousUserId.current = userId;
+  }, [sessionRestored, userId]);
 
   // Web: the browser's 1px focus ring is hard to see, so keyboard focus gets a two-tone
   // ring (surface inside, action outside) that shows on light, dark and the violet panel.

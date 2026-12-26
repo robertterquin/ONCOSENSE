@@ -3,6 +3,7 @@ import { toDayKey } from '@/stores/habitsStore';
 
 import { habitPlan, habitStreak, habitWeek } from '../habits';
 
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/haptics', () => ({ haptics: {} }));
 
 const titles = (list: { title: string }[]) => list.map((habit) => habit.title);

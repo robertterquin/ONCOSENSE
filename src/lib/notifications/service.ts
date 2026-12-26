@@ -261,6 +261,19 @@ export async function cancelAppointmentReminder(appointmentId: string): Promise<
   }
 }
 
+/**
+ * Cancels all scheduled reminders on sign-out, account switch, or account deletion so
+ * private appointment titles, locations and check-in alerts never keep firing.
+ */
+export async function clearAccountNotifications(): Promise<void> {
+  if (!REMINDERS_SUPPORTED) return;
+  try {
+    await device.cancelAllReminders();
+  } catch (error) {
+    console.warn('Failed to clear account notifications', error);
+  }
+}
+
 /** A one-off screening reminder (`scheduleScreeningReminder`). */
 export async function scheduleScreeningReminder(
   id: string,

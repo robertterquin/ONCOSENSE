@@ -8,6 +8,7 @@ import {
 
 import * as device from '../device';
 import {
+  clearAccountNotifications,
   handleNotificationTap,
   initializeNotifications,
   routeForNotification,
@@ -184,6 +185,14 @@ describe('switches', () => {
     useNotificationPrefs.setState({ enabled: false });
     await setNotificationTypeEnabled('self_check', true);
     expect(scheduled.size).toBe(0);
+  });
+
+  it('cancels all scheduled notifications when clearing account notifications', async () => {
+    await initializeNotifications();
+    expect(scheduled.size).toBe(2);
+    await clearAccountNotifications();
+    expect(scheduled.size).toBe(0);
+    expect(device.cancelAllReminders).toHaveBeenCalledTimes(1);
   });
 });
 

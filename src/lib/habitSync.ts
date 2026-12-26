@@ -4,13 +4,21 @@ import {
   insertHabitCompletion,
   type HabitCompletionRow,
 } from '@/api/habits';
+import type { Smoker } from '@/lib/habits';
 import { useAuthStore } from '@/stores/authStore';
 import { useHabitsStore } from '@/stores/habitsStore';
 import { showToast } from '@/stores/toastStore';
 
 let applying = false;
 
-const apply = (state: { completedByDate: Record<string, string[]> }) => {
+const apply = (
+  state: Partial<{
+    ownerId: string | null;
+    completedByDate: Record<string, string[]>;
+    chosenHabits: string[] | null;
+    smoker: Smoker | null;
+  }>,
+) => {
   applying = true;
   useHabitsStore.setState(state);
   applying = false;
@@ -50,9 +58,22 @@ export function mergeHabits(
 
 /** Synchronize habits with the user account on sign-in / app launch while signed in. */
 export async function syncHabits(): Promise<void> {
+  const userId = useAuthStore.getState().user?.id ?? null;
+  if (!userId) return;
+
+  const current = useHabitsStore.getState();
+  // Switching accounts on the same phone drops the previous user's completions, picks and smoking status.
+  if (current.ownerId && current.ownerId !== userId) {
+    apply({ completedByDate: {}, chosenHabits: null, smoker: null, ownerId: userId });
+  } else if (current.ownerId !== userId) {
+    apply({ ownerId: userId });
+  }
+
   try {
     const cloudCompletions = await fetchHabitCompletions();
     if (!cloudCompletions) return;
+    // Account signed out or switched while the fetch was in flight: discard stale results.
+    if (useAuthStore.getState().user?.id !== userId) return;
 
     const { mergedCompleted, toUploadCompletions } = mergeHabits(
       useHabitsStore.getState().completedByDate,
@@ -61,6 +82,7 @@ export async function syncHabits(): Promise<void> {
     apply({ completedByDate: mergedCompleted });
 
     // Upload any offline / guest items to cloud
+    if (useAuthStore.getState().user?.id !== userId) return;
     await Promise.all(
       toUploadCompletions.map((item) => insertHabitCompletion(item.habitId, item.date)),
     );
@@ -69,9 +91,9 @@ export async function syncHabits(): Promise<void> {
   }
 }
 
-/** Clear habits state when signing out. */
+/** Clear habits state when signing out or switching accounts. */
 export function clearHabits(): void {
-  apply({ completedByDate: {} });
+  apply({ completedByDate: {}, chosenHabits: null, smoker: null, ownerId: null });
 }
 
 /** Subscribe to habit changes while signed in to keep cloud in sync. Returns cleanup unsubscribe. */

@@ -83,21 +83,33 @@ const apply = (
 /** At sign-in (and launch while signed in): load the account's self-checks. */
 export async function syncSelfChecks(): Promise<void> {
   const userId = useAuthStore.getState().user?.id ?? null;
+  if (!userId) return;
   const current = useSelfCheckStore.getState();
-  // Switching accounts on the same phone resets followed cancers and answers to the new user's defaults.
+  // Switching accounts on the same phone resets history, followed cancers and risk answers.
   if (current.ownerId && current.ownerId !== userId) {
-    apply({ followed: null, answers: {}, ownerId: userId });
+    apply({
+      lastDone: {},
+      history: {},
+      snoozedUntil: null,
+      followed: null,
+      answers: {},
+      ownerId: userId,
+    });
   } else if (current.ownerId !== userId) {
     apply({ ownerId: userId });
   }
   try {
     const cloud = await fetchSelfCheckProgress();
     if (!cloud) return;
+    // Account signed out or switched while the fetch was in flight: discard stale results.
+    if (useAuthStore.getState().user?.id !== userId) return;
     const { upload, ...merged } = mergeSelfChecks(useSelfCheckStore.getState(), cloud);
     apply(merged);
+    if (useAuthStore.getState().user?.id !== userId) return;
     await saveSelfCheckProgress(upload);
     void rescheduleSelfCheckReminder();
   } catch {
+    if (useAuthStore.getState().user?.id !== userId) return;
     showToast("Couldn't load your self-checks. Check your connection.", 'error');
   }
 }
@@ -112,7 +124,6 @@ export function clearSelfChecks(): void {
     followed: null,
     answers: {},
   });
-  void rescheduleSelfCheckReminder();
 }
 
 /** Saves each change to the account while signed in. Returns a cleanup function. */
