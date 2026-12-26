@@ -147,7 +147,7 @@ export default function TodayTab() {
         </>
       )}
 
-      <HabitsRow />
+      <HabitsRow now={now} />
     </Screen>
   );
 }

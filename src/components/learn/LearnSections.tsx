@@ -527,9 +527,9 @@ export function LowerYourRisk() {
 }
 
 /** The last seven days as dots, filled when every tracked habit was done. */
-export function HabitWeekStrip({ trackedIds }: { trackedIds: string[] }) {
+export function HabitWeekStrip({ trackedIds, now }: { trackedIds: string[]; now?: Date }) {
   const completedByDate = useHabitsStore((state) => state.completedByDate);
-  const week = habitWeek(completedByDate, trackedIds);
+  const week = habitWeek(completedByDate, trackedIds, now);
   return (
     <View
       accessible

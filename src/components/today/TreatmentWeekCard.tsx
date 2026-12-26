@@ -41,7 +41,11 @@ export function TreatmentWeekCard({
 }: TreatmentWeekCardProps) {
   const week = treatmentWeek(appointments, treatments, checkIns, now);
   const today = startOfDay(now);
-  const first: WeekAppointment | undefined = week.listed[0];
+  // Prefer the next still-upcoming appointment so a morning blood draw doesn't overshadow
+  // an afternoon treatment session on the same day.
+  const first: WeekAppointment | undefined =
+    week.listed.find((appointment) => appointment.startsAt.getTime() >= now.getTime()) ??
+    week.listed[0];
   const soon = (appointment: WeekAppointment) =>
     isSameDay(appointment.startsAt, today)
       ? 'Today'
@@ -50,8 +54,14 @@ export function TreatmentWeekCard({
         : null;
   const where = (appointment: WeekAppointment) =>
     `${formatTime(appointment.startsAt)}${appointment.location ? `, ${appointment.location}` : ''}`;
-  // A course with sessions counted ("Chemotherapy: 3 of 6 sessions done").
-  const course = treatments.find((treatment) => treatment.isActive && treatment.totalSessions > 0);
+  // Prefer an active course that still has sessions remaining over a finished one.
+  const course =
+    treatments.find(
+      (treatment) =>
+        treatment.isActive &&
+        treatment.totalSessions > 0 &&
+        treatment.completedSessions < treatment.totalSessions,
+    ) ?? treatments.find((treatment) => treatment.isActive && treatment.totalSessions > 0);
 
   const progress = course
     ? `${treatmentTypeLabel(course.type)}: ${course.completedSessions} of ${course.totalSessions} sessions done.`
@@ -68,7 +78,9 @@ export function TreatmentWeekCard({
     ? `${progress ? `${progress} ` : ''}Add your next session or appointment to see it here.`
     : soon(first)
       ? `At ${where(first)}. Bring your questions and any notes.`
-      : (progress ?? `On ${formatWeekdayDate(first.startsAt)}.`);
+      : progress
+        ? `On ${formatWeekdayDate(first.startsAt)}. ${progress}`
+        : `On ${formatWeekdayDate(first.startsAt)}.`;
 
   return (
     <CalendarCard title={title} body={body}>

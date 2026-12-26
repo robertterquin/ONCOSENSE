@@ -1,4 +1,5 @@
 import {
+  differenceInCalendarDays,
   differenceInWholeDays,
   formatRelativeTime,
   formatShortDate,
@@ -55,5 +56,9 @@ describe('formatting', () => {
     expect(formatShortDate(new Date(2026, 9, 22))).toBe('Oct 22, 2026');
     expect(differenceInWholeDays(now, ago(DAY + HOUR))).toBe(1);
     expect(differenceInWholeDays(now, ago(DAY - HOUR))).toBe(0);
+    // Calendar day diff ignores time-of-day and 23h/25h DST shifts.
+    expect(differenceInCalendarDays(new Date(2026, 2, 9, 0, 0), new Date(2026, 2, 8, 23, 30))).toBe(
+      1,
+    );
   });
 });

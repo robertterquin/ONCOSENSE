@@ -51,12 +51,16 @@ export function ChecksCard({ items, snoozed, onSnooze, now }: ChecksCardProps) {
   // The week shown: this one, or the one the next check falls in.
   const next = scheduled[0] ? startOfDay(scheduled[0].due) : null;
   const weekStart = thisWeek.length || !next ? sunday : addDays(next, -next.getDay());
+  const weekEnd = addDays(weekStart, 7);
   // Overdue checks sit on today.
   const dayOf = (item: CheckItem & { due: Date }) =>
     Math.max(startOfDay(item.due).getTime(), today.getTime());
   const listed = thisWeek.length
     ? thisWeek
-    : scheduled.filter((item) => next && startOfDay(item.due).getTime() === next.getTime());
+    : scheduled.filter((item) => next && startOfDay(item.due).getTime() < weekEnd.getTime());
+  const onNext = next
+    ? listed.filter((item) => startOfDay(item.due).getTime() === next.getTime())
+    : [];
   const highlight = thisWeek.length ? today.getTime() : next?.getTime();
 
   const title = changed
@@ -79,7 +83,7 @@ export function ChecksCard({ items, snoozed, onSnooze, now }: ChecksCardProps) {
             )
             .join(' ')
       : next
-        ? `Next: ${listed.map((item) => lowerFirst(item.title)).join(' and ')} on ${formatWeekdayDate(next)}.`
+        ? `Next: ${onNext.map((item) => lowerFirst(item.title)).join(' and ')} on ${formatWeekdayDate(next)}.`
         : 'Nothing is due.';
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = addDays(weekStart, index);

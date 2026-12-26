@@ -1,6 +1,6 @@
 import type { SelfCheckGuide } from '@/types/selfCheckGuide';
 
-import { addDays, differenceInWholeDays, parseDbTimestamp } from './dates';
+import { addDays, differenceInCalendarDays, parseDbTimestamp } from './dates';
 
 // Self-check tracking (redesign Phase 3): when each guide is next due, which guides a
 // person sees first, and what Today's next-step panel shows. Pure, so it is unit tested;
@@ -65,7 +65,7 @@ export function formatWeekdayDate(date: Date): string {
 
 /** "Due today", "Due tomorrow", "Due in 3 days", "Next: November 24". */
 export function dueLabel(due: Date, now: Date = new Date()): string {
-  const days = differenceInWholeDays(startOfDay(due), startOfDay(now));
+  const days = differenceInCalendarDays(due, now);
   if (days <= 0) return 'Due today';
   if (days === 1) return 'Due tomorrow';
   if (days < 7) return `Due in ${days} days`;

@@ -36,16 +36,26 @@ export function treatmentWeek(
   const thisWeek = next.getTime() < addDays(sunday, 7).getTime();
   const weekStart = thisWeek ? sunday : addDays(next, -next.getDay());
   const weekEnd = addDays(weekStart, 7);
+  const withTreatment = (appointment: Appointment): WeekAppointment => ({
+    ...appointment,
+    treatment: treatments.find((treatment) => treatment.id === appointment.treatmentId) ?? null,
+  });
   const listed = upcoming
     .filter((appointment) => appointment.startsAt.getTime() < weekEnd.getTime())
-    .map((appointment) => ({
-      ...appointment,
-      treatment: treatments.find((treatment) => treatment.id === appointment.treatmentId) ?? null,
-    }));
+    .map(withTreatment);
+  // Show dots for every appointment in the displayed week (including earlier this week),
+  // matching check-in dots so past days this week don't look empty.
+  const inWeek = appointments
+    .filter(
+      (appointment) =>
+        appointment.startsAt.getTime() >= weekStart.getTime() &&
+        appointment.startsAt.getTime() < weekEnd.getTime(),
+    )
+    .map(withTreatment);
 
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = addDays(weekStart, index);
-    const onDay = listed.filter((appointment) => isSameDay(appointment.startsAt, date));
+    const onDay = inWeek.filter((appointment) => isSameDay(appointment.startsAt, date));
     const marks: WeekMark[] = [];
     if (onDay.some((appointment) => appointment.treatment)) marks.push('treatment');
     if (onDay.some((appointment) => !appointment.treatment)) marks.push('appointment');

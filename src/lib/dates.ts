@@ -76,6 +76,13 @@ export function differenceInWholeDays(later: Date, earlier: Date): number {
   return Math.trunc((later.getTime() - earlier.getTime()) / MS_PER_DAY);
 }
 
+/** Whole calendar days between two local dates, immune to 23-hour/25-hour DST transitions. */
+export function differenceInCalendarDays(later: Date, earlier: Date): number {
+  const laterUtc = Date.UTC(later.getFullYear(), later.getMonth(), later.getDate());
+  const earlierUtc = Date.UTC(earlier.getFullYear(), earlier.getMonth(), earlier.getDate());
+  return Math.round((laterUtc - earlierUtc) / MS_PER_DAY);
+}
+
 /** "Oct 22" */
 export function formatShortMonthDay(date: Date): string {
   return `${MONTHS[date.getMonth()]} ${date.getDate()}`;

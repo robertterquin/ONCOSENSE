@@ -5,6 +5,7 @@ import { ProfileButton } from '@/components/account/ProfileButton';
 import { HabitWeekStrip } from '@/components/learn/LearnSections';
 import { ListRow, Screen, Section, Text } from '@/components/ui';
 import { useHabitPlan } from '@/hooks/useHabits';
+import { useNow } from '@/hooks/useNow';
 import { useSelfChecks, type FollowStatus, type GuideStatus } from '@/hooks/useSelfChecks';
 import { formatShortDate, formatShortMonthDay, parseDbTimestamp } from '@/lib/dates';
 import { habitStreak } from '@/lib/habits';
@@ -48,10 +49,11 @@ export function MyHealth() {
  * in Journey for people who finished treatment.
  */
 export function MyHealthSections() {
+  const now = useNow(60_000);
   const { tracked } = useHabitPlan();
   const trackedIds = tracked.map((habit) => habit.id);
-  const streak = useHabitsStore((state) => habitStreak(state.completedByDate, trackedIds));
-  const { mine, screenings, signs } = useSelfChecks();
+  const streak = useHabitsStore((state) => habitStreak(state.completedByDate, trackedIds, now));
+  const { mine, screenings, signs } = useSelfChecks(now);
 
   return (
     <>
@@ -65,7 +67,7 @@ export function MyHealthSections() {
           onPress={() => router.push('/habits')}
         />
         <View style={styles.week}>
-          <HabitWeekStrip trackedIds={trackedIds} />
+          <HabitWeekStrip trackedIds={trackedIds} now={now} />
         </View>
       </Section>
 
@@ -76,7 +78,7 @@ export function MyHealthSections() {
               key={status.guide.id}
               icon={iconForCancer(status.guide.cancerType)}
               title={status.guide.title}
-              subtitle={checkHistory(status)}
+              subtitle={checkHistory(status, now)}
               subtitleTone={status.changeNoted ? 'sunInk' : 'muted'}
               onPress={() => openGuide(status.guide.id)}
             />
@@ -145,10 +147,13 @@ function followHistory({ lastDone, due, isDue }: FollowStatus): string {
  * "Change noted Nov 1, see a doctor", "6 times this year, next Nov 28", "Done Oct 28,
  * next Nov 28", or "Not done yet, due today".
  */
-function checkHistory({ lastDone, due, label, history, changeNoted }: GuideStatus): string {
+function checkHistory(
+  { lastDone, due, label, history, changeNoted }: GuideStatus,
+  now: Date,
+): string {
   if (changeNoted) return `Change noted ${formatShortMonthDay(changeNoted)}, see a doctor`;
   if (!lastDone) return `Not done yet, ${label.toLowerCase()}`;
-  const year = new Date().getFullYear();
+  const year = now.getFullYear();
   const thisYear = history.filter((entry) => parseDbTimestamp(entry.date).getFullYear() === year);
   return thisYear.length > 1
     ? `${thisYear.length} times this year, next ${formatShortMonthDay(due)}`

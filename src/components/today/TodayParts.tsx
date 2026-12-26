@@ -49,6 +49,9 @@ export function MoodCard({ now, weekly = false }: { now: Date; weekly?: boolean 
           hasAppointment: false,
         };
     save.mutate(entry, {
+      onSuccess: () => {
+        if (weekly && !today) showToast('Saved for this week', 'success');
+      },
       onError: () => showToast("Couldn't save your check-in. Try again.", 'error'),
     });
   };
@@ -58,17 +61,21 @@ export function MoodCard({ now, weekly = false }: { now: Date; weekly?: boolean 
       today ? { pathname: '/journey/check-in', params: { id: today.id } } : '/journey/check-in',
     );
 
-  if (thisWeek || (weekly && entries.isPending)) return null;
+  // Wait for entries to load before showing the picker so tapping doesn't duplicate today's entry.
+  if (entries.isPending) return null;
+  // After treatment, hide if a check-in already exists on an earlier day this week; keep
+  // today's saved row visible so an accidental tap can still be edited or expanded.
+  if (thisWeek && !today) return null;
 
   // Once saved, one row opens the full check-in, where the mood can be changed too.
   if (today && saved) {
     return (
-      <Section title="How are you feeling today?">
+      <Section title={weekly ? "How's this week?" : 'How are you feeling today?'}>
         <ListRow
           icon={saved.icon}
-          title={`${saved.label}, saved for today`}
+          title={weekly ? `${saved.label}, saved for this week` : `${saved.label}, saved for today`}
           subtitle={checkInDetails(today) ?? 'Add pain, energy and symptoms'}
-          accessibilityHint="Opens today's check-in"
+          accessibilityHint={weekly ? "Opens this week's check-in" : "Opens today's check-in"}
           onPress={openCheckIn}
         />
       </Section>
@@ -116,10 +123,11 @@ export function ComingUpToday({
 }
 
 /** Today's habits as one row: the ring and what's left, opening the Habits screen. */
-export function HabitsRow() {
+export function HabitsRow({ now }: { now?: Date }) {
   const { tracked } = useHabitPlan();
   const inTreatment = useFocus() === 'treatment';
-  const today = useHabitsStore((state) => state.completedByDate[toDayKey()]);
+  const dayKey = toDayKey(now);
+  const today = useHabitsStore((state) => state.completedByDate[dayKey]);
   const undone = tracked.filter((habit) => !today?.includes(habit.id));
   const done = tracked.length - undone.length;
   if (!tracked.length) return null;
