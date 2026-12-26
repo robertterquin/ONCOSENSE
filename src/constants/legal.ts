@@ -37,27 +37,30 @@ By using OncoSense, you acknowledge that:
 2. You will consult healthcare professionals for medical advice
 3. You will not use this app as a replacement for medical care
 
-For Medical Emergencies:
-• Call emergency services (911 in USA, 911 in Canada, 112 in EU)
-• Contact your local hospital or cancer support hotline
+For Medical Emergencies (Philippines):
+• Call the National Emergency Hotline: 911
+• DOH Health Hotline: 1555 (toll-free on PLDT, Smart, and Globe)
+• NCMH Crisis Hotline (24/7): 1553 (toll-free Luzon landline), 0917-899-8727 (Globe), or 0919-057-1553 (Smart)
+• Contact your nearest hospital or cancer care center
 
 OncoSense Team
-Last Updated: January 2026
+Last Updated: December 2026
 `;
 
 export const TERMS_OF_SERVICE = `Terms of Service for OncoSense
 
-Last Updated: December 2024
+Last Updated: December 2026
 
 1. Acceptance of Terms
 By accessing and using OncoSense, you accept and agree to be bound by these Terms of Service.
 
 2. Description of Service
-OncoSense is a cancer awareness and education mobile application that provides:
-• Information about various types of cancer
-• Prevention guidelines and tips
-• Community forum for discussions
-• Resource directories for support services
+OncoSense is a cancer awareness, self-check, and journey support mobile application that provides:
+• Educational information about various types of cancer
+• Early-detection guides, screening reminders, and daily habit tracking
+• Personal treatment, check-in, appointment, and doctor-summary tracking
+• Community forum for peer discussions
+• Directory of Philippine support hotlines, screening centers, financial aid, and support groups
 
 3. Medical Disclaimer
 The information provided in OncoSense is for educational purposes only and is NOT intended to be a substitute for professional medical advice, diagnosis, or treatment. Always seek the advice of your physician or other qualified health provider with any questions you may have regarding a medical condition.
@@ -81,61 +84,66 @@ OncoSense and its creators shall not be liable for any indirect, incidental, spe
 We reserve the right to modify these terms at any time. Continued use of the app after changes constitutes acceptance of the modified terms.
 
 9. Contact Us
-If you have questions about these Terms of Service, please contact us through the app's support feature.
+If you have questions about these Terms of Service, email us at support@oncosense.app.
 `;
 
 export const PRIVACY_POLICY = `Privacy Policy for OncoSense
 
-Last Updated: December 2024
+Last Updated: December 2026
 
 1. Introduction
-OncoSense ("we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and safeguard your information.
+OncoSense ("we," "our," or "us") is committed to protecting your privacy in line with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173). This Privacy Policy explains how we collect, use, and safeguard your information.
 
 2. Information We Collect
 
-Personal Information:
+Account & Profile Information:
 • Name and email address (for account creation)
-• Age and gender (optional, for personalized content)
+• Age and gender (optional, to tailor screening and prevention guidance)
 • Profile picture (optional)
 
-Usage Data:
-• App usage patterns
-• Bookmarked content
-• Forum interactions
+Health & Journey Data (optional, entered by you):
+• Selected focus (learning, in treatment, or finished treatment) and cancer type
+• Diagnosis or treatment-completion dates
+• Daily or weekly check-ins (mood, pain, energy, sleep, symptoms, and personal notes)
+• Treatments, appointments, milestones, self-check logs, screening history, and daily habits
+
+Community & Saved Content:
+• Questions, answers, upvotes, and reports you submit (anonymous posts hide your identity from other members)
+• Bookmarked questions and help contacts
 
 3. How We Use Your Information
-• To provide and maintain the app
-• To personalize your experience
-• To send health reminders (with your consent)
-• To improve our services
-• To respond to your inquiries
+• To provide, sync, and back up your account across sessions
+• To tailor screening reminders, habits, and educational guides to your situation
+• To schedule local device reminders (with your permission; cleared when you sign out or delete your account)
+• To generate a PDF summary when you choose to share it with your doctor
+• To maintain community safety and respond to support inquiries
 
 4. Data Security
-We implement appropriate security measures to protect your personal information. However, no method of transmission over the Internet is 100% secure.
+We store account and health records with row-level access controls so only your signed-in account can access your private journey data. However, no method of transmission or storage over the Internet is 100% secure.
 
 5. Data Sharing
-We do NOT sell your personal information. We may share data with:
-• Service providers who assist in app operations
-• Legal authorities when required by law
+We do NOT sell your personal or health information. Doctor summaries are generated on your device and are never sent anywhere unless you explicitly share them. We may share data only with:
+• Infrastructure providers (such as Supabase) that host our database and authentication
+• Legal authorities when required by applicable law
 
 6. Your Rights
-You have the right to:
-• Access your personal data
-• Correct inaccurate data
-• Delete your account and associated data
-• Opt-out of marketing communications
+Under the Data Privacy Act of 2012, you have the right to:
+• Access your personal and health data
+• Correct inaccurate information in your profile or logs
+• Permanently delete your account and all associated data from Settings
+• Turn off local notifications at any time
 
 7. Children's Privacy
 OncoSense is not intended for children under 13. We do not knowingly collect information from children under 13.
 
 8. Third-Party Links
-Our app may contain links to third-party websites. We are not responsible for their privacy practices.
+Our app links to external health organizations and support resources. We are not responsible for their privacy practices.
 
 9. Changes to This Policy
 We may update this Privacy Policy periodically. We will notify you of significant changes through the app.
 
 10. Contact Us
-For questions about this Privacy Policy, please contact us through the app's support feature.
+For questions or privacy requests, email us at support@oncosense.app.
 
 By using OncoSense, you agree to the collection and use of information in accordance with this Privacy Policy.
 `;
@@ -218,8 +226,8 @@ ACKNOWLEDGMENTS
 
 Special thanks to:
 • The React Native and Expo communities
-• Cancer awareness organizations worldwide
-• Medical professionals who review our content
+• Public health organizations (WHO, ACS, WCRF, DOH, GLOBOCAN) whose open guidelines inform our content
+• Cancer awareness and patient support groups in the Philippines
 • Users who provide valuable feedback
 • Open-source contributors
 

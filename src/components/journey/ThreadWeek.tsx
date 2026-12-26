@@ -17,7 +17,7 @@ import { useDesign } from '@/theme/useTheme';
 import type { JourneyEntry } from '@/types/journeyEntry';
 
 // "This week" as the ribbon thread (docs/design-refresh/04-phase-4-journey.md): one
-// line from Monday to Sunday with a knot per day. A filled knot with a check is a
+// line from Sunday to Saturday with a knot per day. A filled knot with a check is a
 // check-in; an outlined knot is a missed day; today is the larger ringed knot.
 
 const AnimatedG = Animated.createAnimatedComponent(G);

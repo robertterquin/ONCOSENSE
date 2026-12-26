@@ -57,12 +57,11 @@ type WeekDay = { date: Date; label: string; isToday: boolean; checkedIn: boolean
 
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Monday to Sunday of this week, marking today and the days with a check-in. */
+/** Sunday to Saturday of this week, marking today and the days with a check-in. */
 export function weekStrip(entries: JourneyEntry[], now: Date = new Date()): WeekDay[] {
-  const sinceMonday = (now.getDay() + 6) % 7;
-  const monday = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -sinceMonday);
+  const sunday = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), -now.getDay());
   return Array.from({ length: 7 }, (_, index) => {
-    const date = addDays(monday, index);
+    const date = addDays(sunday, index);
     return {
       date,
       label: SHORT_DAYS[date.getDay()],

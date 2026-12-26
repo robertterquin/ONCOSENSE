@@ -1,7 +1,8 @@
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { userDisplayName, userProfilePictureUrl } from '@/api/auth';
 import { LegalSheet, type LegalTitle } from '@/components/account/LegalSheet';
@@ -14,6 +15,7 @@ import { initials } from '@/lib/community';
 import { confirm } from '@/lib/confirm';
 import { FOCUS_OPTIONS } from '@/lib/focus';
 import { useAuthStore } from '@/stores/authStore';
+import { showToast } from '@/stores/toastStore';
 import { radii, space } from '@/theme/tokens';
 import { useDesign } from '@/theme/useTheme';
 
@@ -92,8 +94,13 @@ export default function ProfileScreen() {
         <ListRow icon="info" title="About OncoSense" onPress={() => setAbout(true)} />
         <ListRow
           icon="shield"
-          title="Privacy and terms"
+          title="Privacy policy"
           onPress={() => setLegal('Privacy policy')}
+        />
+        <ListRow
+          icon="book"
+          title="Terms of service"
+          onPress={() => setLegal('Terms of service')}
         />
         <ListRow
           icon="stethoscope"
@@ -127,7 +134,19 @@ export default function ProfileScreen() {
         <Text variant="supporting" tone="muted">
           {APP_TAGLINE} Version {APP_VERSION}.
         </Text>
-        <ListRow icon="mail" title="Questions or feedback" subtitle="support@oncosense.app" />
+        <ListRow
+          icon="mail"
+          title="Questions or feedback"
+          subtitle="support@oncosense.app"
+          onPress={async () => {
+            try {
+              await Linking.openURL('mailto:support@oncosense.app');
+            } catch {
+              await Clipboard.setStringAsync('support@oncosense.app');
+              showToast('Copied support@oncosense.app');
+            }
+          }}
+        />
         <Button
           title="Terms of service"
           variant="quiet"

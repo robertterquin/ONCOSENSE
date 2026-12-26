@@ -121,19 +121,19 @@ describe('week strip and the last 7 days', () => {
     entry(new Date(2026, 9, 10, 9)), // outside both windows
   ];
 
-  it('runs Monday to Sunday, marks today and the check-in days', () => {
+  it('runs Sunday to Saturday, marks today and the check-in days', () => {
     const week = weekStrip(entries, now);
-    expect(week.map((day) => day.label)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(week.map((day) => day.label)).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
     expect(week.map((day) => day.checkedIn)).toEqual([
-      true,
-      false,
       false,
       true,
       false,
+      false,
       true,
       false,
+      true,
     ]);
-    expect(week.findIndex((day) => day.isToday)).toBe(5);
+    expect(week.findIndex((day) => day.isToday)).toBe(6);
   });
 
   it('averages only the days with a check-in', () => {

@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
@@ -31,6 +32,7 @@ import {
   type Region,
 } from '@/lib/help';
 import { callPhone } from '@/lib/links';
+import { showToast } from '@/stores/toastStore';
 import { space } from '@/theme/tokens';
 import type { Resource } from '@/types/resource';
 
@@ -170,8 +172,13 @@ export default function HelpTab() {
   );
 }
 
-/** "Feeling overwhelmed?" on a soft teal tint, with one bright call button that works offline. */
+/** "Feeling overwhelmed?" on a soft teal tint, with 24/7 NCMH hotline options that work offline. */
 function CrisisPanel() {
+  const copyHotline = async () => {
+    await Clipboard.setStringAsync(CRISIS_LINE.display);
+    showToast(`Copied ${CRISIS_LINE.display}`);
+  };
+
   return (
     <Section look="tinted" tint="helpTint" divided={false}>
       <View style={styles.crisis}>
@@ -179,15 +186,43 @@ function CrisisPanel() {
           Feeling overwhelmed?
         </Text>
         <Text variant="body" tone="onHelpTint">
-          Talk to someone now. The {CRISIS_LINE.name} is free and open 24 hours.
+          Talk to someone now. The {CRISIS_LINE.name} is open 24 hours — {CRISIS_LINE.landline}{' '}
+          (toll-free Luzon landline), {CRISIS_LINE.display} (Globe), or {CRISIS_LINE.smartDisplay}{' '}
+          (Smart; standard mobile rates may apply).
         </Text>
         <Button
-          title={`Call ${CRISIS_LINE.display}`}
+          title={`Call ${CRISIS_LINE.display} (Globe)`}
           icon="phone"
           variant="help"
           accessibilityHint={`Calls the ${CRISIS_LINE.name}`}
           onPress={() => callPhone(CRISIS_LINE.dial)}
         />
+        <View style={styles.crisisMore}>
+          <Button
+            title={`Call ${CRISIS_LINE.landline} (toll-free)`}
+            icon="phone"
+            variant="secondary"
+            small
+            fullWidth={false}
+            onPress={() => callPhone(CRISIS_LINE.landline)}
+          />
+          <Button
+            title={`Call ${CRISIS_LINE.smartDisplay}`}
+            icon="phone"
+            variant="secondary"
+            small
+            fullWidth={false}
+            onPress={() => callPhone(CRISIS_LINE.smartDial)}
+          />
+          <Button
+            title="Copy number"
+            icon="copy"
+            variant="quiet"
+            small
+            fullWidth={false}
+            onPress={() => void copyHotline()}
+          />
+        </View>
       </View>
     </Section>
   );
@@ -229,4 +264,5 @@ const styles = StyleSheet.create({
   near: { gap: space.sm },
   chips: { gap: space.sm, paddingRight: space.xl },
   crisis: { gap: space.md },
+  crisisMore: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

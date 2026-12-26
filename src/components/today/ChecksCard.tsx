@@ -31,6 +31,17 @@ export const openCheck = (item: CheckItem) => {
 const lowerFirst = (text: string) =>
   /^[A-Z][A-Z]/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1);
 
+/** Formats one check item naturally even for action-phrased titles like "Talk to a doctor about PSA testing". */
+function dueSentence(item: CheckItem & { due: Date }): string {
+  const when = item.isDue ? 'is due now' : `is on ${formatWeekdayDate(item.due).split(',')[0]}`;
+  if (/^talk to\b/i.test(item.title)) {
+    return item.isDue
+      ? `${item.title} — due now.`
+      : `${item.title} on ${formatWeekdayDate(item.due).split(',')[0]}.`;
+  }
+  return `Your ${lowerFirst(item.title)} ${when}.`;
+}
+
 type ChecksCardProps = {
   items: CheckItem[];
   snoozed: boolean;
@@ -69,19 +80,13 @@ export function ChecksCard({ items, snoozed, onSnooze, now }: ChecksCardProps) {
       ? `${thisWeek.length} check${thisWeek.length === 1 ? '' : 's'} this week`
       : "You're up to date";
   const body = changed
-    ? `In your ${lowerFirst(changed.title)}. See a doctor soon.`
+    ? /^talk to\b/i.test(changed.title)
+      ? 'See a doctor soon.'
+      : `In your ${lowerFirst(changed.title)}. See a doctor soon.`
     : thisWeek.length
       ? snoozed && anyDue
         ? "We'll remind you tomorrow."
-        : thisWeek
-            .slice(0, 2)
-            .map(
-              (item) =>
-                `Your ${lowerFirst(item.title)} ${
-                  item.isDue ? 'is due now' : `is on ${formatWeekdayDate(item.due).split(',')[0]}`
-                }.`,
-            )
-            .join(' ')
+        : thisWeek.slice(0, 2).map(dueSentence).join(' ')
       : next
         ? `Next: ${onNext.map((item) => lowerFirst(item.title)).join(' and ')} on ${formatWeekdayDate(next)}.`
         : 'Nothing is due.';
