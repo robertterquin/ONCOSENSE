@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.oncosense.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.oncosense.app",
@@ -39,7 +42,8 @@
         "expo-image-picker",
         {
           "photosPermission": "OncoSense uses your photos to set your profile picture.",
-          "cameraPermission": "OncoSense uses the camera to take your profile picture."
+          "cameraPermission": "OncoSense uses the camera to take your profile picture.",
+          "microphonePermission": false
         }
       ],
       [
