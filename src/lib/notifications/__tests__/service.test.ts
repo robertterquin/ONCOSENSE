@@ -1,3 +1,6 @@
+import { fetchAppointments } from '@/api/journey';
+import { queryKeys } from '@/hooks/queryKeys';
+import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/stores/authStore';
 import {
   DEFAULT_TIMES,
@@ -11,6 +14,7 @@ import {
   clearAccountNotifications,
   handleNotificationTap,
   initializeNotifications,
+  rescheduleForFocus,
   routeForNotification,
   setNotificationsEnabled,
   startNotificationListeners,
@@ -20,6 +24,9 @@ import {
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/api/journey', () => ({
+  fetchAppointments: jest.fn(async () => []),
+}));
 
 // In-memory stand-in for the device's scheduled notifications.
 jest.mock('../device', () => {
@@ -48,7 +55,9 @@ const afterTreatment = { id: 'u1', user_metadata: { journey_focus: 'finished' } 
 
 beforeEach(() => {
   scheduled.clear();
+  queryClient.clear();
   jest.clearAllMocks();
+  jest.mocked(fetchAppointments).mockResolvedValue([]);
   useAuthStore.setState({ user: afterTreatment, isGuest: false });
   useNotificationPrefs.setState({
     enabled: true,
@@ -88,6 +97,26 @@ describe('first launch and app start', () => {
     }
     await initializeNotifications();
     expect(ids()).toEqual(['self-check-monthly']);
+  });
+
+  it('reschedules self_check on launch when a one-shot reminder already fired', async () => {
+    useNotificationPrefs.setState({ setupComplete: true });
+    scheduled.set('daily-checkin', {});
+    await initializeNotifications();
+    expect(ids()).toEqual(['daily-checkin', 'self-check-monthly']);
+  });
+
+  it('refreshes weekly_tip on launch when enabled', async () => {
+    useNotificationPrefs.setState({ setupComplete: true });
+    useNotificationPrefs.getState().setType('weekly_tip', true);
+    scheduled.set('self-check-monthly', {});
+    scheduled.set('weekly-tip', { body: 'stale tip' });
+    await initializeNotifications();
+    expect(scheduled.get('weekly-tip')).toMatchObject({
+      identifier: 'weekly-tip',
+      title: 'Tip of the week',
+    });
+    expect((scheduled.get('weekly-tip') as { body: string }).body).not.toBe('stale tip');
   });
 });
 
@@ -138,6 +167,42 @@ describe('daily check-in and focus', () => {
     await initializeNotifications();
     expect(ids()).toEqual(['daily-checkin']);
   });
+
+  it('fetches uncached appointments when scheduling appointments and cancels them on switch to learning', async () => {
+    const tomorrow = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    jest.mocked(fetchAppointments).mockResolvedValueOnce([
+      {
+        id: 'appt-1',
+        title: 'Oncology follow-up',
+        startsAt: tomorrow,
+        location: 'PGH',
+        notes: null,
+        treatmentId: null,
+      },
+    ]);
+    await initializeNotifications();
+    expect(fetchAppointments).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual(['appointment-appt-1', 'daily-checkin', 'self-check-monthly']);
+    expect(queryClient.getQueryData(queryKeys.appointments('u1'))).toHaveLength(1);
+
+    useAuthStore.setState({
+      user: { id: 'u1', user_metadata: { journey_focus: 'learning' } } as never,
+    });
+    await rescheduleForFocus();
+    expect(ids()).toEqual(['self-check-monthly']);
+  });
+
+  it('keeps existing appointment reminders if fetching appointments fails offline', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      scheduled.set('appointment-appt-1', { identifier: 'appointment-appt-1' });
+      jest.mocked(fetchAppointments).mockRejectedValueOnce(new Error('offline'));
+      await setNotificationTypeEnabled('appointments', true);
+      expect(ids()).toEqual(['appointment-appt-1']);
+    } finally {
+      warn.mockRestore();
+    }
+  });
 });
 
 describe('app start for anyone', () => {
@@ -170,6 +235,14 @@ describe('switches', () => {
     expect(scheduled.size).toBe(2);
     // Back to the defaults: the weekly tip stays off until someone turns it on.
     expect(useNotificationPrefs.getState().types).toEqual(DEFAULT_TYPES);
+  });
+
+  it('reverts the master switch to off if OS permission is denied', async () => {
+    useNotificationPrefs.setState({ enabled: false });
+    jest.mocked(device.requestPermission).mockResolvedValueOnce(false);
+    await setNotificationsEnabled(true);
+    expect(useNotificationPrefs.getState().enabled).toBe(false);
+    expect(scheduled.size).toBe(0);
   });
 
   it('the weekly tip is off by default and can be turned on', async () => {

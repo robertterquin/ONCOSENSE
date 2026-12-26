@@ -10,11 +10,15 @@ import {
   signUp,
   updatePassword,
   updateProfile,
+  userProfilePictureUrl,
   type ProfileMetadata,
 } from '@/api/auth';
-import { uploadProfilePicture } from '@/api/profilePicture';
+import { deleteProfilePicture, uploadProfilePicture } from '@/api/profilePicture';
 import { focusFromMetadata } from '@/lib/focus';
-import { clearAccountNotifications } from '@/lib/notifications/service';
+import {
+  clearAccountNotifications,
+  rescheduleSelfCheckReminder,
+} from '@/lib/notifications/service';
 import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/stores/authStore';
 import { showToast } from '@/stores/toastStore';
@@ -109,16 +113,24 @@ export function useUpdateProfile() {
     }) => {
       const user = useAuthStore.getState().user;
       if (!user) throw new Error('You need to be signed in to edit your profile.');
+      const hadPhoto = Boolean(userProfilePictureUrl(user));
+      const removingPhoto = !input.newPhotoUri && !input.currentPhotoUrl && hadPhoto;
       const photoUrl = input.newPhotoUri
         ? await uploadProfilePicture(user.id, input.newPhotoUri)
         : input.currentPhotoUrl;
       // Updating metadata also refreshes the signed-in user in the auth store.
-      return updateProfile({
+      const updated = await updateProfile({
         full_name: input.fullName,
         age: input.age,
         gender: input.gender,
         profile_picture_url: photoUrl,
       });
+      if (removingPhoto) {
+        await deleteProfilePicture();
+      }
+      // Age or gender changes can change which self-check/screening is next due.
+      void rescheduleSelfCheckReminder();
+      return updated;
     },
   });
 }

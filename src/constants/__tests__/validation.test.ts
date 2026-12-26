@@ -6,6 +6,7 @@ import {
   loginSchema,
   MESSAGES,
   nameSchema,
+  PROFILE_GENDER_OPTIONS,
   registerSchema,
 } from '@/constants/validation';
 
@@ -72,6 +73,12 @@ describe('form schemas', () => {
     expect(errorFor({ ...valid, password: 'Abcdefg1' }, 'password')).toBe(
       'Password must contain at least one special character',
     );
+    expect(errorFor({ ...valid, password: 'Abcdefg1_' }, 'password')).toBeNull();
+    expect(errorFor({ ...valid, password: 'Abcdefg1-' }, 'password')).toBeNull();
+  });
+
+  it('includes Non-binary in profile gender options', () => {
+    expect(PROFILE_GENDER_OPTIONS).toContain('Non-binary');
   });
 
   it('reports a mismatch even while other fields are invalid', () => {

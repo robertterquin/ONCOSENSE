@@ -10,6 +10,7 @@ import { pickProfilePhoto } from '@/api/profilePicture';
 import { FormTextField } from '@/components/account/FormTextField';
 import {
   Button,
+  EmptyState,
   ListRow,
   PickerRow,
   Screen,
@@ -43,6 +44,7 @@ export default function EditProfileScreen() {
   const metadata = user?.user_metadata ?? {};
   const [photoUrl, setPhotoUrl] = useState<string | null>(userProfilePictureUrl(user));
   const [newPhotoUri, setNewPhotoUri] = useState<string | null>(null);
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const [choosingPhoto, setChoosingPhoto] = useState(false);
   const { control, handleSubmit } = useForm<EditProfileForm>({
     resolver: zodResolver(editProfileSchema),
@@ -53,7 +55,21 @@ export default function EditProfileScreen() {
     },
   });
   const shownPhoto = newPhotoUri ?? photoUrl;
+  const showImage = Boolean(shownPhoto && failedPhoto !== shownPhoto);
   const fullName = useWatch({ control, name: 'fullName' });
+
+  if (!user) {
+    return (
+      <Screen back={{ label: 'Profile', onPress: back }} title="Edit profile">
+        <EmptyState
+          icon="user"
+          title="Sign in to edit your profile"
+          message="Sign in to update your name, photo, age and gender."
+          action={{ label: 'Sign in', onPress: () => router.replace('/login') }}
+        />
+      </Screen>
+    );
+  }
 
   const choosePhoto = async (source: 'library' | 'camera') => {
     setChoosingPhoto(false);
@@ -131,8 +147,14 @@ export default function EditProfileScreen() {
         }}>
         <View style={styles.photoBlock}>
           <View style={[styles.photo, { backgroundColor: palette.raised }]}>
-            {shownPhoto ? (
-              <Image source={{ uri: shownPhoto }} style={styles.fill} contentFit="cover" />
+            {showImage ? (
+              <Image
+                source={{ uri: shownPhoto! }}
+                style={styles.fill}
+                contentFit="cover"
+                onError={() => setFailedPhoto(shownPhoto)}
+                accessibilityIgnoresInvertColors
+              />
             ) : (
               <Text variant="title" tone="action">
                 {initials(fullName || null)}

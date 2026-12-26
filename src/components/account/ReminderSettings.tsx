@@ -67,6 +67,7 @@ export function ReminderRow({ type }: { type: NotificationType }) {
           <Switch
             accessibilityLabel={title}
             value={on}
+            disabled={!masterOn}
             onValueChange={(value) => void setNotificationTypeEnabled(type, value)}
           />
         }

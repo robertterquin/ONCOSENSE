@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import { userAge, userGender } from '@/api/auth';
 import { getTipOfTheDay } from '@/api/healthTips';
+import { fetchAppointments } from '@/api/journey';
 import type { HealthTip } from '@/types/healthTip';
 import { queryKeys } from '@/hooks/queryKeys';
 import { parseDbTimestamp } from '@/lib/dates';
@@ -45,6 +46,17 @@ import {
 
 /** Local reminders only exist in the iOS and Android apps. */
 export const REMINDERS_SUPPORTED = Platform.OS !== 'web';
+
+/** Serializes async scheduling and toggle operations so cancels and schedules never race. */
+let queue: Promise<void> = Promise.resolve();
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
 
 async function cancelType(type: ScheduledPrefType): Promise<void> {
   const prefix = IDENTIFIER_PREFIX[type];
@@ -101,23 +113,50 @@ function wantsSelfCheckReminder(): boolean {
   return focusFromMetadata(useAuthStore.getState().user) !== 'treatment';
 }
 
-/** Appointments already loaded for the signed-in person (Journey), soonest first. */
-function cachedAppointments(): Appointment[] {
+/** Appointments for the signed-in Journey user; loads from the server if not cached yet. */
+async function loadAppointmentsForReminders(): Promise<Appointment[] | null> {
   const userId = useAuthStore.getState().user?.id ?? null;
-  return queryClient.getQueryData<Appointment[]>(queryKeys.appointments(userId)) ?? [];
+  if (!userId) return [];
+  const cached = queryClient.getQueryData<Appointment[]>(queryKeys.appointments(userId));
+  if (cached !== undefined) return cached;
+  try {
+    const fetched = await fetchAppointments();
+    queryClient.setQueryData(queryKeys.appointments(userId), fetched);
+    return fetched;
+  } catch (error) {
+    console.warn('Failed to load appointments for reminders', error);
+    return null;
+  }
 }
 
 /** Replaces a type's reminders with its current schedule, at the time set in Settings. */
 async function scheduleType(type: ScheduledPrefType): Promise<void> {
+  if (type === 'daily_checkin' && !wantsCheckInReminder()) {
+    await cancelType(type);
+    return;
+  }
+  if (type === 'self_check' && !wantsSelfCheckReminder()) {
+    await cancelType(type);
+    return;
+  }
+  let appointments: Appointment[] | undefined;
+  if (type === 'appointments') {
+    if (!wantsCheckInReminder()) {
+      await cancelType(type);
+      return;
+    }
+    const loaded = await loadAppointmentsForReminders();
+    // Don't wipe existing scheduled appointment alerts if we couldn't reach the server.
+    if (loaded === null) return;
+    appointments = loaded;
+  }
   await cancelType(type);
-  if (type === 'daily_checkin' && !wantsCheckInReminder()) return;
-  if (type === 'self_check' && !wantsSelfCheckReminder()) return;
   const now = new Date();
   const reminders = remindersForType(type, {
     now,
     times: useNotificationPrefs.getState().times,
     selfCheckPlan: type === 'self_check' ? selfCheckPlan(now) : null,
-    appointments: type === 'appointments' ? cachedAppointments() : undefined,
+    appointments,
     tip: type === 'weekly_tip' ? withSource(getTipOfTheDay(now)) : undefined,
     weeklyCheckIn: focusFromMetadata(useAuthStore.getState().user) === 'finished',
   });
@@ -129,39 +168,46 @@ const withSource = ({ tip, source }: HealthTip) => `${tip} (Source: ${source})`;
 /** Changes when one reminder fires; only that type is rescheduled. */
 export async function setReminderTime(type: NotificationType, time: ReminderTime): Promise<void> {
   useNotificationPrefs.getState().setTime(type, time);
-  const prefs = useNotificationPrefs.getState();
-  if (!REMINDERS_SUPPORTED || !prefs.enabled || !prefs.types[type] || !isScheduledPrefType(type)) {
-    return;
-  }
-  try {
-    if (await device.hasPermission()) await scheduleType(type);
-  } catch (error) {
-    console.warn(`Failed to move the ${type} reminder`, error);
-  }
+  return enqueue(async () => {
+    const prefs = useNotificationPrefs.getState();
+    if (!REMINDERS_SUPPORTED || !prefs.enabled || !prefs.types[type] || !isScheduledPrefType(type)) {
+      return;
+    }
+    try {
+      if (await device.hasPermission()) await scheduleType(type);
+    } catch (error) {
+      console.warn(`Failed to move the ${type} reminder`, error);
+    }
+  });
 }
 
-/** Adds or removes the check-in and self-check reminders after the focus changes (if on). */
+/** Adds or removes check-in, self-check and appointment reminders after the focus changes (if on). */
 export async function rescheduleForFocus(): Promise<void> {
-  const prefs = useNotificationPrefs.getState();
-  if (!REMINDERS_SUPPORTED || !prefs.enabled) return;
-  try {
-    if (!(await device.hasPermission())) return;
-    if (prefs.types.daily_checkin) await scheduleType('daily_checkin');
-    if (prefs.types.self_check) await scheduleType('self_check');
-  } catch (error) {
-    console.warn('Failed to update the reminders for the focus', error);
-  }
+  return enqueue(async () => {
+    const prefs = useNotificationPrefs.getState();
+    if (!REMINDERS_SUPPORTED || !prefs.enabled) return;
+    try {
+      if (!(await device.hasPermission())) return;
+      if (prefs.types.daily_checkin) await scheduleType('daily_checkin');
+      if (prefs.types.self_check) await scheduleType('self_check');
+      if (prefs.types.appointments) await scheduleType('appointments');
+    } catch (error) {
+      console.warn('Failed to update the reminders for the focus', error);
+    }
+  });
 }
 
 /** Moves the self-check reminder after a check is done or snoozed (if it is on). */
 export async function rescheduleSelfCheckReminder(): Promise<void> {
-  const prefs = useNotificationPrefs.getState();
-  if (!REMINDERS_SUPPORTED || !prefs.enabled || !prefs.types.self_check) return;
-  try {
-    if (await device.hasPermission()) await scheduleType('self_check');
-  } catch (error) {
-    console.warn('Failed to reschedule the self-check reminder', error);
-  }
+  return enqueue(async () => {
+    const prefs = useNotificationPrefs.getState();
+    if (!REMINDERS_SUPPORTED || !prefs.enabled || !prefs.types.self_check) return;
+    try {
+      if (await device.hasPermission()) await scheduleType('self_check');
+    } catch (error) {
+      console.warn('Failed to reschedule the self-check reminder', error);
+    }
+  });
 }
 
 /** Schedules every type that is switched on. */
@@ -192,26 +238,32 @@ async function disableAll(): Promise<void> {
 
 /** The "Push Notifications" master switch. */
 export async function setNotificationsEnabled(enabled: boolean): Promise<void> {
+  const previousEnabled = useNotificationPrefs.getState().enabled;
   useNotificationPrefs.getState().setEnabled(enabled);
-  try {
-    if (!enabled) {
-      await disableAll();
-      return;
+  return enqueue(async () => {
+    try {
+      if (!enabled) {
+        await disableAll();
+        return;
+      }
+      if (!REMINDERS_SUPPORTED) {
+        useNotificationPrefs.getState().setAllTypes(true);
+        return;
+      }
+      await device.configureNotifications();
+      if (await device.requestPermission()) {
+        await enableAll();
+        showToast('Notifications turned on', 'success');
+      } else {
+        useNotificationPrefs.getState().setEnabled(false);
+        showToast("Turn on notifications in your phone's Settings.", 'error');
+      }
+    } catch (error) {
+      useNotificationPrefs.getState().setEnabled(previousEnabled);
+      console.warn('Failed to update notifications', error);
+      showToast("Couldn't update notifications. Try again.", 'error');
     }
-    if (!REMINDERS_SUPPORTED) {
-      useNotificationPrefs.getState().setAllTypes(true);
-      return;
-    }
-    if (await device.requestPermission()) {
-      await enableAll();
-      showToast('Notifications turned on', 'success');
-    } else {
-      showToast("Turn on notifications in your phone's Settings.", 'error');
-    }
-  } catch (error) {
-    console.warn('Failed to update notifications', error);
-    showToast("Couldn't update notifications. Try again.", 'error');
-  }
+  });
 }
 
 /** One type's switch: schedules or cancels only that type. */
@@ -220,45 +272,53 @@ export async function setNotificationTypeEnabled(
   enabled: boolean,
 ): Promise<void> {
   useNotificationPrefs.getState().setType(type, enabled);
-  if (!REMINDERS_SUPPORTED || !isScheduledPrefType(type)) return;
-  try {
-    if (!enabled) {
-      await cancelType(type);
-    } else if (useNotificationPrefs.getState().enabled && (await device.hasPermission())) {
-      await scheduleType(type);
+  return enqueue(async () => {
+    if (!REMINDERS_SUPPORTED || !isScheduledPrefType(type)) return;
+    try {
+      if (!enabled) {
+        await cancelType(type);
+      } else if (useNotificationPrefs.getState().enabled && (await device.hasPermission())) {
+        await device.configureNotifications();
+        await scheduleType(type);
+      }
+    } catch (error) {
+      console.warn(`Failed to update ${type} reminders`, error);
     }
-  } catch (error) {
-    console.warn(`Failed to update ${type} reminders`, error);
-  }
+  });
 }
 
 /** Sets (or moves) the reminder the evening before an appointment. */
 export async function scheduleAppointmentReminder(appointment: Appointment): Promise<void> {
-  const prefs = useNotificationPrefs.getState();
-  if (!REMINDERS_SUPPORTED || !prefs.enabled) return;
-  try {
-    await device.cancelReminders([`appointment-${appointment.id}`]);
-    if (!prefs.types.appointments) return;
-    const date = appointmentReminderDate(
-      appointment.startsAt,
-      new Date(),
-      prefs.times.appointments,
-    );
-    if (date && (await device.hasPermission())) {
-      await device.scheduleReminder(appointmentReminder(appointment, date));
+  return enqueue(async () => {
+    const prefs = useNotificationPrefs.getState();
+    if (!REMINDERS_SUPPORTED || !prefs.enabled) return;
+    try {
+      await device.cancelReminders([`appointment-${appointment.id}`]);
+      if (!prefs.types.appointments || !wantsCheckInReminder()) return;
+      const date = appointmentReminderDate(
+        appointment.startsAt,
+        new Date(),
+        prefs.times.appointments,
+      );
+      if (date && (await device.hasPermission())) {
+        await device.configureNotifications();
+        await device.scheduleReminder(appointmentReminder(appointment, date));
+      }
+    } catch (error) {
+      console.warn('Failed to schedule the appointment reminder', error);
     }
-  } catch (error) {
-    console.warn('Failed to schedule the appointment reminder', error);
-  }
+  });
 }
 
 export async function cancelAppointmentReminder(appointmentId: string): Promise<void> {
-  if (!REMINDERS_SUPPORTED) return;
-  try {
-    await device.cancelReminders([`appointment-${appointmentId}`]);
-  } catch (error) {
-    console.warn('Failed to cancel the appointment reminder', error);
-  }
+  return enqueue(async () => {
+    if (!REMINDERS_SUPPORTED) return;
+    try {
+      await device.cancelReminders([`appointment-${appointmentId}`]);
+    } catch (error) {
+      console.warn('Failed to cancel the appointment reminder', error);
+    }
+  });
 }
 
 /**
@@ -266,12 +326,14 @@ export async function cancelAppointmentReminder(appointmentId: string): Promise<
  * private appointment titles, locations and check-in alerts never keep firing.
  */
 export async function clearAccountNotifications(): Promise<void> {
-  if (!REMINDERS_SUPPORTED) return;
-  try {
-    await device.cancelAllReminders();
-  } catch (error) {
-    console.warn('Failed to clear account notifications', error);
-  }
+  return enqueue(async () => {
+    if (!REMINDERS_SUPPORTED) return;
+    try {
+      await device.cancelAllReminders();
+    } catch (error) {
+      console.warn('Failed to clear account notifications', error);
+    }
+  });
 }
 
 /** A one-off screening reminder (`scheduleScreeningReminder`). */
@@ -311,23 +373,41 @@ export async function sendTestNotification(): Promise<void> {
  * (reinstall, restore, cleared data).
  */
 export async function initializeNotifications(): Promise<void> {
-  if (!REMINDERS_SUPPORTED) return;
-  try {
-    await device.configureNotifications();
-    await cancelRemovedReminders();
-    const prefs = useNotificationPrefs.getState();
-    if (!prefs.setupComplete) {
-      if (await device.requestPermission()) {
-        await enableAll();
-        prefs.setSetupComplete();
+  return enqueue(async () => {
+    if (!REMINDERS_SUPPORTED) return;
+    try {
+      await device.configureNotifications();
+      await cancelRemovedReminders();
+      const prefs = useNotificationPrefs.getState();
+      if (!prefs.setupComplete) {
+        if (await device.requestPermission()) {
+          await enableAll();
+          prefs.setSetupComplete();
+        }
+        return;
       }
-      return;
+      if (!prefs.enabled || !(await device.hasPermission())) return;
+      const existing = await device.scheduledIdentifiers();
+      if (existing.length === 0) {
+        await scheduleFromPrefs();
+        return;
+      }
+      // One-shot self-check reminders vanish after firing; reschedule if none is pending.
+      if (
+        prefs.types.self_check &&
+        wantsSelfCheckReminder() &&
+        !existing.some((id) => id.startsWith(IDENTIFIER_PREFIX.self_check))
+      ) {
+        await scheduleType('self_check');
+      }
+      // Refresh the weekly tip so it rotates to the current tip instead of freezing forever.
+      if (prefs.types.weekly_tip) {
+        await scheduleType('weekly_tip');
+      }
+    } catch (error) {
+      console.warn('Failed to initialize notifications', error);
     }
-    if (!prefs.enabled || !(await device.hasPermission())) return;
-    if ((await device.scheduledIdentifiers()).length === 0) await scheduleFromPrefs();
-  } catch (error) {
-    console.warn('Failed to initialize notifications', error);
-  }
+  });
 }
 
 /** The screen a notification opens. */

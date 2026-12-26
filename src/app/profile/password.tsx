@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 
 import { FormTextField } from '@/components/account/FormTextField';
 import { PasswordRules } from '@/components/account/PasswordRules';
-import { Screen, Section } from '@/components/ui';
+import { EmptyState, Screen, Section } from '@/components/ui';
 import { changePasswordSchema, type ChangePasswordForm } from '@/constants/validation';
 import { useChangePassword } from '@/hooks/useAuth';
 import { useUser } from '@/stores/authStore';
@@ -29,6 +29,19 @@ export default function ChangePasswordScreen() {
     },
   });
   const newPassword = useWatch({ control, name: 'newPassword' });
+
+  if (!user) {
+    return (
+      <Screen back={{ label: 'Settings', onPress: back }} title="Change password">
+        <EmptyState
+          icon="shield"
+          title="Sign in to change your password"
+          message="Sign in to update your account password."
+          action={{ label: 'Sign in', onPress: () => router.replace('/login') }}
+        />
+      </Screen>
+    );
+  }
 
   const onSubmit = handleSubmit((form) =>
     change.mutate(form, {

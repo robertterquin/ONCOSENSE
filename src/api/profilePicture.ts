@@ -3,12 +3,14 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { supabase } from '@/lib/supabase';
 
-import { ApiError, check } from './errors';
+import { ApiError, check, requireUserId } from './errors';
 
 // Profile pictures, as in edit_profile_screen.dart: one JPEG per user at
 // `images/profile_pictures/profile_<userId>.jpg`, its public URL saved in user metadata.
 
 const BUCKET = 'images';
+
+const picturePath = (userId: string) => `profile_pictures/profile_${userId}.jpg`;
 
 /** Lets the user pick or take a square photo. Returns its local URI, or null if cancelled. */
 export async function pickProfilePhoto(source: 'library' | 'camera'): Promise<string | null> {
@@ -35,11 +37,15 @@ export async function pickProfilePhoto(source: 'library' | 'camera'): Promise<st
  * is kept (Flutter cleared the photo when an upload failed).
  */
 export async function uploadProfilePicture(userId: string, localUri: string): Promise<string> {
+  const authedUserId = await requireUserId('upload a profile photo');
+  if (authedUserId !== userId) {
+    throw new ApiError('Your session changed. Please try saving your photo again.');
+  }
   const rendered = await ImageManipulator.manipulate(localUri).resize({ width: 512 }).renderAsync();
   const resized = await rendered.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
   const bytes = await (await fetch(resized.uri)).arrayBuffer();
 
-  const path = `profile_pictures/profile_${userId}.jpg`;
+  const path = picturePath(authedUserId);
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
@@ -47,4 +53,11 @@ export async function uploadProfilePicture(userId: string, localUri: string): Pr
 
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
   return `${data.publicUrl}?t=${Date.now()}`;
+}
+
+/** Removes the signed-in user's profile photo from Storage (best-effort if already absent). */
+export async function deleteProfilePicture(): Promise<void> {
+  const userId = await requireUserId('remove your profile photo');
+  const { error } = await supabase.storage.from(BUCKET).remove([picturePath(userId)]);
+  if (error) console.warn('Failed to delete old profile photo', error);
 }

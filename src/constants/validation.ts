@@ -66,7 +66,7 @@ export const PASSWORD_REQUIREMENTS = [
   {
     label: 'One special character',
     message: 'Password must contain at least one special character',
-    test: (password: string) => /[!@#$%^&*(),.?":{}|<>]/.test(password),
+    test: (password: string) => /[^A-Za-z0-9\s]/.test(password),
   },
 ] as const;
 
@@ -140,7 +140,13 @@ export type AskQuestionForm = z.input<typeof askQuestionSchema>;
 
 // ---- Profile ----
 
-export const PROFILE_GENDER_OPTIONS = ['Male', 'Female', 'Other', 'Prefer not to say'] as const;
+export const PROFILE_GENDER_OPTIONS = [
+  'Male',
+  'Female',
+  'Non-binary',
+  'Other',
+  'Prefer not to say',
+] as const;
 
 export const editProfileSchema = z.object({
   fullName: z.string().trim().min(1, 'Please enter your name'),

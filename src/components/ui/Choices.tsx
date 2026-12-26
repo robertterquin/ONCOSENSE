@@ -58,7 +58,7 @@ type SegmentedControlProps<T extends string> = {
   /** Read before the options ("Theme"). */
   accessibilityLabel: string;
   options: { value: T; label: string }[];
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
 };
 

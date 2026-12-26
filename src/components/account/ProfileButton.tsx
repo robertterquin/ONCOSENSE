@@ -14,8 +14,9 @@ import { useDesign } from '@/theme/useTheme';
 export function ProfileButton() {
   const { palette } = useDesign();
   const user = useUser();
-  const [pictureFailed, setPictureFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const pictureUrl = userProfilePictureUrl(user);
+  const pictureFailed = failedUrl === pictureUrl;
   const name = user ? userDisplayName(user) : '';
   return (
     <Pressable
@@ -32,7 +33,8 @@ export function ProfileButton() {
           source={{ uri: pictureUrl }}
           style={styles.image}
           contentFit="cover"
-          onError={() => setPictureFailed(true)}
+          onError={() => setFailedUrl(pictureUrl)}
+          accessibilityIgnoresInvertColors
         />
       ) : name ? (
         <Text variant="strong" tone="action">

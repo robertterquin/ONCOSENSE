@@ -154,7 +154,7 @@ function DeleteAccountSheet({ visible, onClose }: { visible: boolean; onClose: (
         title={remove.isPending ? 'Deleting your account' : 'Delete my account'}
         variant="destructive"
         loading={remove.isPending}
-        onPress={() => remove.mutate(undefined, { onSettled: onClose })}
+        onPress={() => remove.mutate(undefined, { onSuccess: onClose })}
       />
     </Sheet>
   );

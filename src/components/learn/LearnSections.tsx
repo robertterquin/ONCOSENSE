@@ -582,6 +582,7 @@ function ChooseHabits({
   tracked: string[];
 }) {
   const smoker = useHabitsStore((state) => state.smoker);
+  const chosenHabits = useHabitsStore((state) => state.chosenHabits);
   const setSmoker = useHabitsStore((state) => state.setSmoker);
   const setChosen = useHabitsStore((state) => state.setChosenHabits);
   const toggle = (id: string) => {
@@ -631,14 +632,19 @@ function ChooseHabits({
       </Text>
       <SegmentedControl<Smoker>
         accessibilityLabel="Do you smoke or vape?"
-        value={smoker ?? 'no'}
+        value={smoker}
         onChange={(value) => {
           setSmoker(value);
-          // Smoke-free goes first for smokers; their other picks fill the rest.
+          // Smoke-free goes first for smokers; switching back to "no" drops it from chosen picks.
           const smokeFree = HABITS.find((habit) => habit.smokersOnly)?.id;
           // In treatment every habit is tracked, so there's no pick to change.
-          if (options && smokeFree && value === 'yes' && !tracked.includes(smokeFree)) {
-            setChosen([smokeFree, ...tracked].slice(0, MAX_TRACKED));
+          if (options && smokeFree) {
+            if (value === 'yes' && !tracked.includes(smokeFree)) {
+              setChosen([smokeFree, ...tracked].slice(0, MAX_TRACKED));
+            } else if (value === 'no' && chosenHabits?.includes(smokeFree)) {
+              const remaining = chosenHabits.filter((id) => id !== smokeFree);
+              setChosen(remaining.length > 0 ? remaining : null);
+            }
           }
         }}
         options={[

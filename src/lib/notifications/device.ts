@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import {
@@ -24,47 +24,60 @@ export type DeliveredNotification = {
   payload: string | null;
 };
 
-let configured = false;
+let configurePromise: Promise<void> | null = null;
 
 /** Shows notifications while the app is open and creates the Android channels. */
 export async function configureNotifications(): Promise<void> {
-  if (configured) return;
-  configured = true;
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+  if (configurePromise) return configurePromise;
+  configurePromise = (async () => {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+    if (Platform.OS === 'android') {
+      await Promise.all(
+        CHANNELS.map((channel) =>
+          Notifications.setNotificationChannelAsync(channel.id, {
+            name: channel.name,
+            description: channel.description,
+            importance:
+              channel.importance === 'high' ? AndroidImportance.HIGH : AndroidImportance.DEFAULT,
+            enableVibrate: true,
+          }),
+        ),
+      );
+      await Promise.all(
+        OBSOLETE_CHANNEL_IDS.map((id) => Notifications.deleteNotificationChannelAsync(id)),
+      );
+    }
+  })().catch((error) => {
+    configurePromise = null;
+    throw error;
   });
-  if (Platform.OS === 'android') {
-    await Promise.all(
-      CHANNELS.map((channel) =>
-        Notifications.setNotificationChannelAsync(channel.id, {
-          name: channel.name,
-          description: channel.description,
-          importance:
-            channel.importance === 'high' ? AndroidImportance.HIGH : AndroidImportance.DEFAULT,
-          enableVibrate: true,
-        }),
-      ),
-    );
-    await Promise.all(
-      OBSOLETE_CHANNEL_IDS.map((id) => Notifications.deleteNotificationChannelAsync(id)),
-    );
-  }
+  return configurePromise;
+}
+
+function isPermissionAllowed(status: Notifications.NotificationPermissionsStatus): boolean {
+  return (
+    status.granted ||
+    status.ios?.status === IosAuthorizationStatus.PROVISIONAL ||
+    status.ios?.status === IosAuthorizationStatus.EPHEMERAL
+  );
 }
 
 export async function hasPermission(): Promise<boolean> {
-  return (await Notifications.getPermissionsAsync()).granted;
+  return isPermissionAllowed(await Notifications.getPermissionsAsync());
 }
 
 export async function requestPermission(): Promise<boolean> {
   const current = await Notifications.getPermissionsAsync();
-  if (current.granted) return true;
+  if (isPermissionAllowed(current)) return true;
   if (!current.canAskAgain) return false;
-  return (await Notifications.requestPermissionsAsync()).granted;
+  return isPermissionAllowed(await Notifications.requestPermissionsAsync());
 }
 
 function toTrigger(
@@ -182,21 +195,25 @@ function toDelivered(notification: Notifications.Notification): DeliveredNotific
 export function onNotificationTapped(
   listener: (notification: DeliveredNotification) => void,
 ): () => void {
+  const seen = new Set<string>();
   const handle = (response: Notifications.NotificationResponse) => {
-    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
-      listener(toDelivered(response.notification));
-    }
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const key = `${response.notification.request.identifier}:${response.notification.date}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    listener(toDelivered(response.notification));
   };
-  let active = true;
-  Notifications.getLastNotificationResponseAsync().then((response) => {
-    if (active && response) {
-      handle(response);
-      Notifications.clearLastNotificationResponseAsync();
+  try {
+    const initial = Notifications.getLastNotificationResponse();
+    if (initial) {
+      handle(initial);
+      Notifications.clearLastNotificationResponse();
     }
-  });
+  } catch {
+    // Last notification response may be unavailable on unsupported runtimes.
+  }
   const subscription = Notifications.addNotificationResponseReceivedListener(handle);
   return () => {
-    active = false;
     subscription.remove();
   };
 }

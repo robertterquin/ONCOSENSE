@@ -153,7 +153,8 @@ export default function ProfileScreen() {
 
 function Avatar({ name, pictureUrl }: { name: string | null; pictureUrl: string | null }) {
   const { palette } = useDesign();
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = failedUrl === pictureUrl;
   return (
     <View style={[styles.avatar, { backgroundColor: palette.raised }]}>
       {pictureUrl && !failed ? (
@@ -161,7 +162,7 @@ function Avatar({ name, pictureUrl }: { name: string | null; pictureUrl: string 
           source={{ uri: pictureUrl }}
           style={styles.fill}
           contentFit="cover"
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(pictureUrl)}
           accessibilityIgnoresInvertColors
         />
       ) : (
