@@ -114,6 +114,22 @@ export default function TodayTab() {
             </>
           )}
         </>
+      ) : focus === 'treatment' ? (
+        // Guest (or incomplete setup) in treatment: never show preventive checks; show
+        // their cancer guide and a way to sign in or finish Journey setup.
+        <>
+          <NextStepPanel
+            status="In treatment"
+            statusIcon="calendar"
+            title={user ? 'Finish setting up Journey' : 'Sign in to keep a journey'}
+            body="Track check-ins, treatments, appointments and a summary for your doctor."
+            primary={{
+              label: user ? 'Continue setup' : 'Sign in',
+              onPress: () => router.push(user ? '/journey/focus' : '/login'),
+            }}
+          />
+          <YourCancerTodayCard cancer={myCancer} showSummary={false} />
+        </>
       ) : (
         <>
           {items.length ? (

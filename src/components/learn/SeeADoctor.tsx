@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, ListRow, Section, Text } from '@/components/ui';
+import { useFocus } from '@/hooks/useFocus';
+import { usesJourney } from '@/lib/focus';
 import { callPhone } from '@/lib/links';
 import { useIsSignedIn } from '@/stores/authStore';
 import { space } from '@/theme/tokens';
@@ -13,6 +15,8 @@ const DOH_HOTLINE = '1555';
 
 export function SeeADoctor() {
   const signedIn = useIsSignedIn();
+  const focus = useFocus();
+  const canAddAppointment = signedIn && usesJourney(focus);
   return (
     <View style={styles.view} accessibilityLiveRegion="polite">
       <Text variant="heading" accessibilityRole="header">
@@ -34,7 +38,7 @@ export function SeeADoctor() {
         variant="secondary"
         onPress={() => callPhone(DOH_HOTLINE)}
       />
-      {signedIn ? (
+      {canAddAppointment ? (
         <Section>
           <ListRow
             icon="calendar"

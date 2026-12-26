@@ -12,6 +12,7 @@ import { addDays, formatShortDate, formatTime, isSameDay } from '@/lib/dates';
 import { startOfDay } from '@/lib/selfCheck';
 import { checkInDetails, MOODS } from '@/lib/journeyLabels';
 import { iconForCancer } from '@/lib/learn';
+import { rescheduleForFocus } from '@/lib/notifications/service';
 import { toDayKey, useHabitsStore } from '@/stores/habitsStore';
 import { showToast } from '@/stores/toastStore';
 import { space } from '@/theme/tokens';
@@ -161,7 +162,10 @@ export function CaregiverRetiredCard() {
         variant="tinted"
         loading={saveFocus.isPending}
         onPress={() =>
-          saveFocus.mutate('learning', { onError: (error) => showToast(error.message, 'error') })
+          saveFocus.mutate('learning', {
+            onSuccess: () => void rescheduleForFocus(),
+            onError: (error) => showToast(error.message, 'error'),
+          })
         }
       />
     </Section>
@@ -196,7 +200,13 @@ const styles = StyleSheet.create({
  * Patient Mode on Today: quick access to the person's cancer guide (or adding it) and
  * the printable doctor summary, replacing the general prevention checks list.
  */
-export function YourCancerTodayCard({ cancer }: { cancer: CancerType | null }) {
+export function YourCancerTodayCard({
+  cancer,
+  showSummary = true,
+}: {
+  cancer: CancerType | null;
+  showSummary?: boolean;
+}) {
   return (
     <Section title="Your cancer">
       {cancer ? (
@@ -216,13 +226,15 @@ export function YourCancerTodayCard({ cancer }: { cancer: CancerType | null }) {
           onPress={() => router.push('/journey/cancer')}
         />
       )}
-      <ListRow
-        icon="share"
-        iconTone="help"
-        title="Share summary with my doctor"
-        subtitle="Your recent check-ins, pain and treatments"
-        onPress={() => router.push('/journey/summary')}
-      />
+      {showSummary ? (
+        <ListRow
+          icon="share"
+          iconTone="help"
+          title="Share summary with my doctor"
+          subtitle="Your recent check-ins, pain and treatments"
+          onPress={() => router.push('/journey/summary')}
+        />
+      ) : null}
     </Section>
   );
 }

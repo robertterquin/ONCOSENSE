@@ -70,10 +70,14 @@ export async function saveJourneySetupStatus(setup: {
 }): Promise<void> {
   await updateProfile({
     journey_started: setup.journeyStarted,
-    ...(setup.focus && { journey_focus: setup.focus }),
-    ...(setup.diagnosisDate && { diagnosis_date: toDbTimestamp(setup.diagnosisDate) }),
-    ...(setup.cancerFreeDate && { cancer_free_date: toDbTimestamp(setup.cancerFreeDate) }),
-    ...(setup.cancerTypeId && { cancer_type_id: setup.cancerTypeId }),
+    ...(setup.focus !== undefined && { journey_focus: setup.focus }),
+    ...(setup.diagnosisDate !== undefined && {
+      diagnosis_date: setup.diagnosisDate ? toDbTimestamp(setup.diagnosisDate) : null,
+    }),
+    ...(setup.cancerFreeDate !== undefined && {
+      cancer_free_date: setup.cancerFreeDate ? toDbTimestamp(setup.cancerFreeDate) : null,
+    }),
+    ...(setup.cancerTypeId !== undefined && { cancer_type_id: setup.cancerTypeId }),
   });
 }
 

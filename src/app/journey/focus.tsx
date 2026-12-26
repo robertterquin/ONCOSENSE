@@ -7,8 +7,10 @@ import {
   BottomActionBar,
   Button,
   Chip,
+  ErrorState,
   Icon,
   ListRow,
+  LoadingState,
   ProgressSegments,
   Screen,
   Section,
@@ -31,14 +33,18 @@ import {
   cancerAppliesToSex,
   defaultFollowed,
   followSummary,
+  QUESTION_FOR,
+  SCREENING_QUESTIONS,
   type CancerKey,
 } from '@/lib/screening';
+import { startOfDay } from '@/lib/selfCheck';
 import { useIsSignedIn, useUser } from '@/stores/authStore';
 import { useHabitsStore } from '@/stores/habitsStore';
 import { useSelfCheckStore } from '@/stores/selfCheckStore';
 import { showToast } from '@/stores/toastStore';
 import { radii, space } from '@/theme/tokens';
 import { useDesign } from '@/theme/useTheme';
+import type { CancerType } from '@/types/cancerType';
 
 // "What brings you here?" (redesign Phase 4): after sign-up, and from Journey or
 // Profile to change it. Two choices: with cancer, which goes on to "About your cancer"
@@ -94,19 +100,37 @@ export default function FocusScreen() {
   const { followed } = useFollowedCancers();
   const answers = useSelfCheckStore((state) => state.answers);
   const setFollowed = useSelfCheckStore((state) => state.setFollowed);
+  const setAnswer = useSelfCheckStore((state) => state.setAnswer);
   const [picks, setPicks] = useState<CancerKey[]>([]);
+  const [askingRisk, setAskingRisk] = useState<CancerType | null>(null);
   const [cancerId, setCancerId] = useState<string | null>(myCancerId);
   const [pickingCancer, setPickingCancer] = useState(false);
   const [startDate, setStartDate] = useState(() => setup.diagnosisDate ?? new Date());
-  const [finishedDate, setFinishedDate] = useState(() => setup.cancerFreeDate ?? new Date());
+  const [finishedDate, setFinishedDate] = useState(() => {
+    const start = setup.diagnosisDate ?? new Date();
+    const end = setup.cancerFreeDate ?? new Date();
+    return end < start ? start : end;
+  });
   const saving = saveFocus.isPending || saveMyCancer.isPending || startJourney.isPending;
   const steps = kind === 'cancer' && stage === 'finished' ? 3 : 2;
   // After treatment, their own cancer's follow-up is the care team's, so it isn't offered.
   const ownCancer = cancers.data?.find((cancer) => cancer.id === cancerId);
   const ownKey = kind === 'cancer' && ownCancer ? cancerKeyword(ownCancer.name) : null;
 
+  const updateStartDate = (nextStart: Date) => {
+    setStartDate(nextStart);
+    if (finishedDate < nextStart) setFinishedDate(nextStart);
+  };
+
   const chooseCancers = () => {
-    setPicks(followed);
+    // Switching from finished → learning brings recommended screenings back (including
+    // the cancer that was previously excluded as careTeamCancer).
+    const base =
+      useSelfCheckStore.getState().followed === null ||
+      (current === 'finished' && kind === 'learning')
+        ? [...new Set([...defaultFollowed(sex, age), ...followed])]
+        : followed;
+    setPicks(base.filter((key) => key !== ownKey));
     setStep('cancers');
   };
 
@@ -114,6 +138,7 @@ export default function FocusScreen() {
   const situationChanged = newFocus !== current || (kind === 'cancer' && cancerId !== myCancerId);
 
   const done = (message: string) => {
+    if (step === 'cancers') setFollowed(picks.filter((key) => key !== ownKey));
     // A new situation gets its own suggested habits; earlier picks would hide them.
     if (situationChanged) useHabitsStore.getState().setChosenHabits(null);
     showToast(message, 'success');
@@ -129,7 +154,6 @@ export default function FocusScreen() {
   };
 
   const finish = () => {
-    if (step === 'cancers') setFollowed(picks.filter((key) => key !== ownKey));
     if (kind === 'learning') {
       saveFocus.mutate('learning', {
         onSuccess: () => done('Saved. You can change this any time in Profile.'),
@@ -171,6 +195,16 @@ export default function FocusScreen() {
       })
       .sort((a, b) => a.name.localeCompare(b.name));
     const isRecommended = (name: string) => recommended.includes(cancerKeyword(name));
+    const togglePick = (cancer: CancerType) => {
+      const key = cancerKeyword(cancer.name);
+      const on = picks.includes(key);
+      const question = QUESTION_FOR[key];
+      if (!on && question && !answers[question]) {
+        setAskingRisk(cancer);
+        return;
+      }
+      setPicks((prev) => (on ? prev.filter((item) => item !== key) : [...prev, key]));
+    };
     const row = (cancer: (typeof list)[number]) => {
       const key = cancerKeyword(cancer.name);
       const on = picks.includes(key);
@@ -184,16 +218,16 @@ export default function FocusScreen() {
           accessory={
             <Icon name={on ? 'circle-check' : 'circle'} size={26} tone={on ? 'action' : 'muted'} />
           }
-          onPress={() =>
-            setPicks((current) => (on ? current.filter((item) => item !== key) : [...current, key]))
-          }
+          onPress={() => togglePick(cancer)}
         />
       );
     };
+    const normalizedSex = sex?.toLowerCase();
     const who =
-      sex === 'Male' || sex === 'Female'
-        ? `a ${sex === 'Male' ? 'man' : 'woman'}${age ? ` of ${age}` : ''}`
+      normalizedSex === 'male' || normalizedSex === 'female'
+        ? `a ${normalizedSex === 'male' ? 'man' : 'woman'}${age ? ` of ${age}` : ''}`
         : null;
+    const riskQuestion = askingRisk ? QUESTION_FOR[cancerKeyword(askingRisk.name)] : undefined;
     return (
       <Screen
         back={{
@@ -210,22 +244,74 @@ export default function FocusScreen() {
         }
         bottomBar={
           <BottomActionBar>
-            <Button title="Finish" loading={saving} onPress={finish} />
+            <Button
+              title="Finish"
+              loading={saving}
+              disabled={cancers.isPending || cancers.isError}
+              onPress={finish}
+            />
           </BottomActionBar>
         }>
         <ProgressSegments total={steps} done={steps} accessibilityLabel="Setup steps" />
-        {recommended.length ? (
-          <Section title="Recommended for you">
-            {list.filter((cancer) => isRecommended(cancer.name)).map(row)}
-          </Section>
-        ) : null}
-        <Section title={recommended.length ? 'Others' : 'Cancers'}>
-          {list.filter((cancer) => !isRecommended(cancer.name)).map(row)}
-        </Section>
+        {cancers.isPending ? (
+          <LoadingState variant="list" message="Loading cancers" />
+        ) : cancers.isError ? (
+          <ErrorState
+            message="Couldn't load the cancer list. Check your connection and try again."
+            onRetry={() => void cancers.refetch()}
+          />
+        ) : (
+          <>
+            {recommended.length ? (
+              <Section title="Recommended for you">
+                {list.filter((cancer) => isRecommended(cancer.name)).map(row)}
+              </Section>
+            ) : null}
+            <Section title={recommended.length ? 'Others' : 'Cancers'}>
+              {list.filter((cancer) => !isRecommended(cancer.name)).map(row)}
+            </Section>
+          </>
+        )}
         <Text variant="supporting" tone="muted">
           Most people follow 3 or fewer. Add more if a cancer runs in your family. You can change
           these any time in Your cancers.
         </Text>
+        <Sheet
+          visible={askingRisk !== null}
+          onClose={() => setAskingRisk(null)}
+          title={askingRisk?.name ?? ''}>
+          {riskQuestion ? (
+            <>
+              <Text variant="section">{SCREENING_QUESTIONS[riskQuestion].text}</Text>
+              <Text variant="supporting" tone="muted">
+                {SCREENING_QUESTIONS[riskQuestion].note}
+              </Text>
+              <Section>
+                {SCREENING_QUESTIONS[riskQuestion].answers.map((answer) => (
+                  <ListRow
+                    key={answer.value}
+                    title={answer.label}
+                    accessory={
+                      answers[riskQuestion] === answer.value ? (
+                        <Icon name="check" size={22} tone="action" bold />
+                      ) : (
+                        <></>
+                      )
+                    }
+                    onPress={() => {
+                      setAnswer(riskQuestion, answer.value);
+                      if (askingRisk) {
+                        const key = cancerKeyword(askingRisk.name);
+                        setPicks((prev) => (prev.includes(key) ? prev : [...prev, key]));
+                      }
+                      setAskingRisk(null);
+                    }}
+                  />
+                ))}
+              </Section>
+            </>
+          ) : null}
+        </Sheet>
       </Screen>
     );
   }
@@ -277,7 +363,7 @@ export default function FocusScreen() {
           <DateQuestion
             title="When did treatment start?"
             value={startDate}
-            onChange={setStartDate}
+            onChange={updateStartDate}
           />
         ) : (
           <Text variant="supporting" tone="muted">
@@ -343,9 +429,13 @@ export default function FocusScreen() {
             <Button
               title="Skip"
               variant="tinted"
+              disabled={saving}
               onPress={() => {
                 setKind('learning');
-                saveFocus.mutate('learning', { onSuccess: () => router.replace('/today') });
+                saveFocus.mutate('learning', {
+                  onSuccess: () => router.replace('/today'),
+                  onError: (error) => showToast(error.message, 'error'),
+                });
               }}
               style={styles.flex1}
             />
@@ -431,7 +521,12 @@ function DateQuestion({
   minimumDate?: Date;
 }) {
   const { palette } = useDesign();
-  const today = new Date();
+  const [today] = useState(() => new Date());
+  const minDay = minimumDate ? startOfDay(minimumDate).getTime() : null;
+  const quickDates = QUICK_DATES.map((quick) => ({
+    ...quick,
+    date: addDays(today, -quick.daysAgo),
+  })).filter(({ date }) => minDay === null || startOfDay(date).getTime() >= minDay);
   return (
     <Section title={title} look="plain">
       <DateField
@@ -455,18 +550,15 @@ function DateQuestion({
         </View>
       </DateField>
       <View style={styles.chips}>
-        {QUICK_DATES.map((quick) => {
-          const date = addDays(today, -quick.daysAgo);
-          return (
-            <Chip
-              key={quick.label}
-              kind="radio"
-              label={quick.label}
-              selected={value.toDateString() === date.toDateString()}
-              onPress={() => onChange(date)}
-            />
-          );
-        })}
+        {quickDates.map(({ label, date }) => (
+          <Chip
+            key={label}
+            kind="radio"
+            label={label}
+            selected={value.toDateString() === date.toDateString()}
+            onPress={() => onChange(date)}
+          />
+        ))}
       </View>
     </Section>
   );
