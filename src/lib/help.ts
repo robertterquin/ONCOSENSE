@@ -44,6 +44,8 @@ const PLACES: { region: Region; places: string[] }[] = [
       'valenzuela',
     ],
   },
+  { region: 'Cebu', places: ['cebu', 'mandaue', 'lapu-lapu'] },
+  { region: 'Davao', places: ['davao'] },
   {
     region: 'Central Luzon',
     places: [
@@ -60,8 +62,6 @@ const PLACES: { region: Region; places: string[] }[] = [
       'olongapo',
     ],
   },
-  { region: 'Cebu', places: ['cebu', 'mandaue', 'lapu-lapu'] },
-  { region: 'Davao', places: ['davao'] },
   { region: 'Nationwide', places: ['philippines', 'nationwide'] },
 ];
 
@@ -77,11 +77,13 @@ export function regionFor(location: string | null): Region | null {
 
 /**
  * Whether a resource shows for the chosen region. Nationwide and online resources show
- * everywhere; resources in an unknown place only show for "All of the Philippines".
+ * alongside geographic regions; choosing "Online" or "Nationwide" directly narrows to
+ * that group only; resources in an unknown place only show for "All of the Philippines".
  */
 export function isNear(resource: Pick<Resource, 'location'>, region: Region | null): boolean {
   if (!region) return true;
   const own = regionFor(resource.location);
+  if (region === 'Online' || region === 'Nationwide') return own === region;
   return own === region || own === 'Nationwide' || own === 'Online';
 }
 
@@ -89,6 +91,8 @@ export function isNear(resource: Pick<Resource, 'location'>, region: Region | nu
 export function cancerKeyword(cancerName: string): string {
   return cancerName.trim().split(/\s+/)[0].toLowerCase();
 }
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Support groups for a cancer page: groups about that cancer, and groups about no one
@@ -99,11 +103,14 @@ export function supportGroupsFor<T extends Pick<Resource, 'name' | 'description'
   groups: T[],
   allCancerNames: string[],
 ): T[] {
-  const keywords = allCancerNames.map(cancerKeyword);
   const own = cancerKeyword(cancerName);
+  const patterns = allCancerNames
+    .map(cancerKeyword)
+    .filter(Boolean)
+    .map((word) => ({ word, regex: new RegExp(`\\b${escapeRegExp(word)}\\b`, 'i') }));
   return groups.filter((group) => {
-    const text = `${group.name} ${group.description}`.toLowerCase();
-    const about = keywords.filter((word) => text.includes(word));
+    const text = `${group.name} ${group.description}`;
+    const about = patterns.filter(({ regex }) => regex.test(text)).map(({ word }) => word);
     return about.length === 0 || about.includes(own);
   });
 }

@@ -21,6 +21,7 @@ import { ResourceRow } from '@/components/help/ResourceRow';
 import { useCancerType, useCancerTypes } from '@/hooks/useCancerInfo';
 import { useQuestions } from '@/hooks/useCommunity';
 import { useFocus } from '@/hooks/useFocus';
+import { useNow } from '@/hooks/useNow';
 import { useAllResources } from '@/hooks/useResources';
 import { useFollowedCancers } from '@/hooks/useSelfChecks';
 import { cancerKeyword, supportGroupsFor } from '@/lib/help';
@@ -93,8 +94,12 @@ function CancerDetails({ cancer }: { cancer: CancerType }) {
   const guide = guides.data ? guideForCancer(guides.data, cancer) : null;
   const check = useCheckFor(cancer, guide);
   const resources = useAllResources();
-  const cancerNames = (useCancerTypes().data ?? []).map((type) => type.name);
-  const groups = supportGroupsFor(cancer.name, resources.data?.supportGroups ?? [], cancerNames);
+  const cancerTypes = useCancerTypes();
+  const cancerNames = (cancerTypes.data ?? []).map((type) => type.name);
+  const groups = cancerNames.length
+    ? supportGroupsFor(cancer.name, resources.data?.supportGroups ?? [], cancerNames)
+    : [];
+  const now = useNow(60_000);
   const signedIn = useIsSignedIn();
   const questions = useQuestions({
     cancer: { id: cancer.id, keyword: cancerKeyword(cancer.name) },
@@ -220,7 +225,7 @@ function CancerDetails({ cancer }: { cancer: CancerType }) {
 
       <Section title={`Questions about ${cancer.name.toLowerCase()}`}>
         {(questions.data ?? []).map((question) => (
-          <QuestionRow key={question.id} question={question} now={new Date()} />
+          <QuestionRow key={question.id} question={question} now={now} />
         ))}
         <ListRow
           icon="message"

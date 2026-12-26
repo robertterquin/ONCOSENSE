@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -50,15 +50,21 @@ export default function HelpTab() {
   const [search, setSearch] = useState('');
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const reduceMotion = useReducedMotion();
+  const [listY, setListY] = useState<number | null>(null);
   const [offsets, setOffsets] = useState<Record<string, number>>({});
 
   // On every visit with `?section=` (the tab stays mounted), once the sections are laid out.
   useFocusEffect(
     useCallback(() => {
       const y = section ? offsets[section] : undefined;
-      if (y !== undefined)
-        scrollRef.current?.scrollTo({ y: Math.max(0, y - space.md), animated: !reduceMotion });
-    }, [section, offsets, reduceMotion]),
+      if (y !== undefined && listY !== null) {
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, listY + y - space.md),
+          animated: !reduceMotion,
+        });
+        router.setParams({ section: undefined });
+      }
+    }, [section, listY, offsets, reduceMotion]),
   );
 
   const arrived = useArrival(resources.isPending);
@@ -103,43 +109,62 @@ export default function HelpTab() {
       {resources.isPending ? (
         <LoadingState variant="help" message="Loading help contacts" />
       ) : (
-        <Arrive animate={arrived}>
-          {resources.isError ? (
-            <ErrorState
-              message="Couldn't load help contacts. Check your connection and try again."
-              onRetry={() => resources.refetch()}
-            />
-          ) : search.trim() &&
-            sections.every(
-              (helpSection) =>
-                !resources.data[helpSection.list].some((r) => matchesResource(r, search)),
-            ) ? (
-            <EmptyState
-              icon="search"
-              title={`Nothing for "${search.trim()}"`}
-              message="Try a city, a hospital name or a number."
-            />
-          ) : (
-            sections.map((helpSection) => (
-              <View
-                key={helpSection.key}
-                onLayout={(event) => {
-                  const y = event.nativeEvent.layout.y;
-                  setOffsets((current) =>
-                    current[helpSection.key] === y ? current : { ...current, [helpSection.key]: y },
-                  );
-                }}>
-                <ResourceSection
-                  section={helpSection}
-                  resources={resources.data[helpSection.list].filter(
-                    (r) => isNear(r, region) && (!search.trim() || matchesResource(r, search)),
-                  )}
-                  searching={Boolean(search.trim())}
-                />
-              </View>
-            ))
-          )}
-        </Arrive>
+        <View
+          onLayout={(event) => {
+            const y = event.nativeEvent.layout.y;
+            setListY((current) => (current === y ? current : y));
+          }}>
+          <Arrive animate={arrived}>
+            {resources.isError ? (
+              <ErrorState
+                message="Couldn't load help contacts. Check your connection and try again."
+                onRetry={() => resources.refetch()}
+              />
+            ) : search.trim() &&
+              sections.every(
+                (helpSection) =>
+                  !resources.data[helpSection.list].some(
+                    (r) => isNear(r, region) && matchesResource(r, search),
+                  ),
+              ) ? (
+              <EmptyState
+                icon="search"
+                title={`Nothing for "${search.trim()}"`}
+                message={
+                  region
+                    ? `No matches in ${region}. Try "All of the Philippines" or a different word.`
+                    : 'Try a city, a hospital name or a number.'
+                }
+                action={
+                  region
+                    ? { label: 'All of the Philippines', onPress: () => setRegion(null) }
+                    : undefined
+                }
+              />
+            ) : (
+              sections.map((helpSection) => (
+                <View
+                  key={helpSection.key}
+                  onLayout={(event) => {
+                    const y = event.nativeEvent.layout.y;
+                    setOffsets((current) =>
+                      current[helpSection.key] === y
+                        ? current
+                        : { ...current, [helpSection.key]: y },
+                    );
+                  }}>
+                  <ResourceSection
+                    section={helpSection}
+                    resources={resources.data[helpSection.list].filter(
+                      (r) => isNear(r, region) && (!search.trim() || matchesResource(r, search)),
+                    )}
+                    searching={Boolean(search.trim())}
+                  />
+                </View>
+              ))
+            )}
+          </Arrive>
+        </View>
       )}
     </Screen>
   );

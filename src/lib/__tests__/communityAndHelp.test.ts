@@ -10,6 +10,7 @@ import {
   regionFor,
   supportGroupsFor,
 } from '@/lib/help';
+import { normalizeDialNumber, normalizeWebUrl } from '@/lib/links';
 import { FORUM_CATEGORIES } from '@/types/question';
 
 describe('regions for the Near filter', () => {
@@ -18,7 +19,9 @@ describe('regions for the Near filter', () => {
     expect(regionFor('Quezon City')).toBe('Metro Manila');
     expect(regionFor('Manila')).toBe('Metro Manila');
     expect(regionFor('Pampanga')).toBe('Central Luzon');
+    expect(regionFor('San Fernando, Pampanga')).toBe('Central Luzon');
     expect(regionFor('Cebu City')).toBe('Cebu');
+    expect(regionFor('San Fernando, Cebu')).toBe('Cebu');
     expect(regionFor('Davao City')).toBe('Davao');
     expect(regionFor('Philippines')).toBe('Nationwide');
     expect(regionFor('Online & Local')).toBe('Online');
@@ -31,6 +34,10 @@ describe('regions for the Near filter', () => {
     expect(isNear({ location: 'Cebu City' }, 'Davao')).toBe(false);
     expect(isNear({ location: 'Philippines' }, 'Davao')).toBe(true);
     expect(isNear({ location: 'Online' }, 'Metro Manila')).toBe(true);
+    expect(isNear({ location: 'Philippines' }, 'Online')).toBe(false);
+    expect(isNear({ location: 'Online' }, 'Nationwide')).toBe(false);
+    expect(isNear({ location: 'Online' }, 'Online')).toBe(true);
+    expect(isNear({ location: 'Philippines' }, 'Nationwide')).toBe(true);
     expect(isNear({ location: 'Iloilo' }, 'Cebu')).toBe(false);
     expect(isNear({ location: 'Iloilo' }, null)).toBe(true);
   });
@@ -132,5 +139,40 @@ describe('support groups on a cancer page', () => {
   it('uses the first word of the name', () => {
     expect(cancerKeyword('Breast cancer')).toBe('breast');
     expect(cancerKeyword('Lymphoma')).toBe('lymphoma');
+  });
+
+  it('uses whole-word matching so substrings like moral or asking do not misclassify groups', () => {
+    const allCancers = ['Oral cancer', 'Skin cancer', 'Breast cancer'];
+    const trickyGroups = [
+      { name: 'Pastoral Care Circle', description: 'Moral support when asking questions' },
+      { name: 'Oral Cancer PH', description: 'Peer support for oral cancer survivors' },
+    ];
+    expect(supportGroupsFor('Breast cancer', trickyGroups, allCancers).map((g) => g.name)).toEqual([
+      'Pastoral Care Circle',
+    ]);
+    expect(supportGroupsFor('Oral cancer', trickyGroups, allCancers).map((g) => g.name)).toEqual([
+      'Pastoral Care Circle',
+      'Oral Cancer PH',
+    ]);
+  });
+});
+
+describe('links safety helpers', () => {
+  it('normalizes web URLs and rejects unsafe schemes', () => {
+    expect(normalizeWebUrl('https://www.who.int/health')).toBe('https://www.who.int/health');
+    expect(normalizeWebUrl('www.philcancer.org.ph')).toBe('https://www.philcancer.org.ph/');
+    expect(normalizeWebUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizeWebUrl('file:///etc/passwd')).toBeNull();
+    expect(normalizeWebUrl('not a url')).toBeNull();
+    expect(normalizeWebUrl('')).toBeNull();
+  });
+
+  it('extracts a single dialable phone number and rejects too-short strings', () => {
+    expect(normalizeDialNumber('(02) 8508-7777 / 8508-7778')).toBe('0285087777');
+    expect(normalizeDialNumber('+63 (02) 8554-8400 loc. 2045')).toBe('+630285548400');
+    expect(normalizeDialNumber('1553; 0917-899-8727')).toBe('1553');
+    expect(normalizeDialNumber('155 + 911')).toBe('155911');
+    expect(normalizeDialNumber('N/A')).toBeNull();
+    expect(normalizeDialNumber('12')).toBeNull();
   });
 });

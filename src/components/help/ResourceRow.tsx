@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { IconButton, ListRow, Sheet, Text } from '@/components/ui';
 import { useResourceBookmarks } from '@/hooks/useBookmarkToggle';
@@ -93,7 +93,12 @@ export function ResourceRow({ resource }: { resource: Resource }) {
             subtitle={resource.website}
             onPress={() => {
               setMenu(false);
-              void openWebPage(resource.website!);
+              const url = resource.website!;
+              if (Platform.OS === 'ios') {
+                setTimeout(() => void openWebPage(url), 350);
+              } else {
+                void openWebPage(url);
+              }
             }}
           />
         ) : null}
