@@ -29,8 +29,13 @@ export function DateField({
         min: !time && minimumDate ? toInputValue(minimumDate) : undefined,
         max: !time && maximumDate ? toInputValue(maximumDate) : undefined,
         // Open the calendar wherever the field is clicked, not only on its icon.
-        onClick: (event: { currentTarget: { showPicker?: () => void } }) =>
-          event.currentTarget.showPicker?.(),
+        onClick: (event: { currentTarget: { showPicker?: () => void } }) => {
+          try {
+            event.currentTarget.showPicker?.();
+          } catch {
+            // Some browsers reject programmatic showPicker; the native input click still works.
+          }
+        },
         onChange: (event: { target: { value: string } }) => {
           if (time) {
             const [hours, minutes] = event.target.value.split(':').map(Number);
@@ -42,7 +47,19 @@ export function DateField({
             return;
           }
           const [year, month, day] = event.target.value.split('-').map(Number);
-          if (year && month && day) onChange(new Date(year, month - 1, day, 12));
+          if (year && month && day) {
+            onChange(
+              new Date(
+                year,
+                month - 1,
+                day,
+                value.getHours(),
+                value.getMinutes(),
+                value.getSeconds(),
+                value.getMilliseconds(),
+              ),
+            );
+          }
         },
         style: {
           position: 'absolute',

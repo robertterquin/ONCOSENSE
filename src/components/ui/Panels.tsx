@@ -2,6 +2,7 @@ import {
   Children,
   cloneElement,
   isValidElement,
+  useId,
   useState,
   type ReactElement,
   type ReactNode,
@@ -100,14 +101,19 @@ export function NextStepPanel({
 
 /** The panel's night-violet surface and fade, with the ribbon line in the top-right corner. */
 function PanelSurface({ children }: { children: ReactNode }) {
-  const { palette, isDark } = useDesign();
+  const { palette, isDark, highReadability } = useDesign();
+  const gradientId = useId().replace(/:/g, '');
   // The fade is drawn at the panel's measured size: a percent-sized gradient renders in
   // mismatched tiles on iOS (a visible seam).
   const [size, setSize] = useState({ width: 0, height: 0 });
   return (
-    <View style={[styles.panelShadow, elevation('panel', palette, isDark)]}>
+    <View style={[styles.panelShadow, elevation('panel', palette, isDark, palette.panel)]}>
       <View
-        style={[styles.panel, { backgroundColor: palette.panel, borderColor: palette.tintEdge }]}
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel },
+          !isDark && { borderWidth: 1, borderColor: palette.tintEdge },
+        ]}
         onLayout={({ nativeEvent: { layout } }) =>
           setSize({ width: layout.width, height: layout.height })
         }>
@@ -119,7 +125,7 @@ function PanelSurface({ children }: { children: ReactNode }) {
             {...decorative}>
             <Defs>
               <LinearGradient
-                id="panelFade"
+                id={gradientId}
                 gradientUnits="userSpaceOnUse"
                 x1={size.width * 0.25}
                 y1={0}
@@ -129,12 +135,14 @@ function PanelSurface({ children }: { children: ReactNode }) {
                 <Stop offset="1" stopColor={palette.panel} />
               </LinearGradient>
             </Defs>
-            <Rect width={size.width} height={size.height} fill="url(#panelFade)" />
+            <Rect width={size.width} height={size.height} fill={`url(#${gradientId})`} />
           </Svg>
         ) : null}
-        <View style={styles.ribbon}>
-          <RibbonMark height={229} color={palette.panelTop} gradient={RIBBON_GRADIENT} />
-        </View>
+        {highReadability ? null : (
+          <View style={styles.ribbon} pointerEvents="none">
+            <RibbonMark height={229} color={palette.panelTop} gradient={RIBBON_GRADIENT} />
+          </View>
+        )}
         <View style={styles.panelContent}>{children}</View>
       </View>
     </View>
@@ -222,12 +230,12 @@ const styles = StyleSheet.create({
   },
   panel: {
     borderRadius: radii.panel,
-    borderWidth: 1,
     overflow: 'hidden',
     padding: space.xxl,
     paddingTop: space.xxl + 2,
   },
-  ribbon: { position: 'absolute', right: -34, top: -26 },
+  // Low opacity keeps white panel text comfortably above contrast guidelines on 375 pt screens.
+  ribbon: { position: 'absolute', right: -34, top: -26, opacity: 0.22 },
   panelContent: { gap: space.sm + 2 },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   panelTitle: { maxWidth: 250 },

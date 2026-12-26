@@ -128,24 +128,26 @@ export function SkeletonList({
   return (
     <View
       style={[
-        styles.listContainer,
+        styles.listShadow,
         { backgroundColor: palette.surface },
         elevation('resting', palette, isDark),
         style,
       ]}>
-      {Array.from({ length: count }).map((_, i) => (
-        <View
-          key={i}
-          style={[
-            styles.listItem,
-            i < count - 1 && {
-              borderBottomWidth: 1,
-              borderBottomColor: palette.line,
-            },
-          ]}>
-          <SkeletonRow />
-        </View>
-      ))}
+      <View style={styles.listContainer}>
+        {Array.from({ length: count }).map((_, i) => (
+          <View
+            key={i}
+            style={[
+              styles.listItem,
+              i < count - 1 && {
+                borderBottomWidth: 1,
+                borderBottomColor: palette.line,
+              },
+            ]}>
+            <SkeletonRow />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -256,6 +258,9 @@ const styles = StyleSheet.create({
   rowText: {
     flex: 1,
     gap: space.xs + 2,
+  },
+  listShadow: {
+    borderRadius: radii.section,
   },
   listContainer: {
     borderRadius: radii.section,

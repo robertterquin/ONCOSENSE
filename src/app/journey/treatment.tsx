@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { newJourneyId } from '@/api/journey';
 import {
@@ -167,12 +167,15 @@ function TreatmentForm({ existing }: { existing?: Treatment }) {
   };
 
   return (
-    <Screen
-      sheet={{
-        title: existing ? 'Edit treatment' : 'New treatment',
-        onCancel: close,
-        done: { label: 'Save', onPress: submit, loading: save.isPending },
-      }}>
+    <KeyboardAvoidingView
+      style={styles.fill}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen
+        sheet={{
+          title: existing ? 'Edit treatment' : 'New treatment',
+          onCancel: close,
+          done: { label: 'Save', onPress: submit, loading: save.isPending },
+        }}>
       <Section>
         <PickerRow
           label="Type"
@@ -287,10 +290,12 @@ function TreatmentForm({ existing }: { existing?: Treatment }) {
         </Section>
       ) : null}
     </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   count: { minWidth: 28, textAlign: 'center' },

@@ -11,8 +11,8 @@ import { haptics } from '@/lib/haptics';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
-/** Height above the home indicator; screens in tabs leave this much room. */
-export const TAB_BAR_HEIGHT = 64;
+/** Actual rendered dock height above the home indicator (including outer top padding). */
+export const TAB_BAR_HEIGHT = 82;
 
 /** Icon for each tab route (`app/(tabs)/<name>.tsx`). */
 export const TAB_ICONS: Record<string, IconName> = {
@@ -30,9 +30,14 @@ export const TAB_ICONS: Record<string, IconName> = {
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { palette, textSize, isDark } = useDesign();
-  // Phones shrink a long label to fit (`adjustsFontSizeToFit`); browsers can't, so the
-  // web uses a fixed 11 pt, the size where Lexend's "Community" still fits at 375 px.
-  const labelSize = Platform.OS === 'web' ? 11 : Math.round(13 * TEXT_SIZES[textSize]);
+  // Only iOS honors `adjustsFontSizeToFit`. Cap Android and web label sizes so
+  // "Community" never truncates across five tabs at Larger text.
+  const labelSize =
+    Platform.OS === 'ios'
+      ? Math.round(13 * TEXT_SIZES[textSize])
+      : Platform.OS === 'web'
+        ? 11
+        : Math.min(12, Math.round(11 * TEXT_SIZES[textSize]));
   const insets = useSafeAreaInsets();
 
   return (
@@ -109,7 +114,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xs,
     borderRadius: radii.panel,
     borderWidth: 1.5,
-    minHeight: TAB_BAR_HEIGHT,
+    minHeight: 64,
   },
   tab: { flex: 1, alignItems: 'center', gap: space.xs },
   pill: {

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 
 import { newJourneyId } from '@/api/journey';
 import {
@@ -156,12 +156,15 @@ function AppointmentForm({ existing }: { existing?: Appointment }) {
   ];
 
   return (
-    <Screen
-      sheet={{
-        title: existing ? 'Edit appointment' : 'New appointment',
-        onCancel: close,
-        done: { label: 'Save', onPress: submit, loading: save.isPending },
-      }}>
+    <KeyboardAvoidingView
+      style={styles.fill}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen
+        sheet={{
+          title: existing ? 'Edit appointment' : 'New appointment',
+          onCancel: close,
+          done: { label: 'Save', onPress: submit, loading: save.isPending },
+        }}>
       <Section>
         <TextField
           grouped
@@ -255,6 +258,7 @@ function AppointmentForm({ existing }: { existing?: Appointment }) {
         </Section>
       ) : null}
     </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -268,5 +272,6 @@ function addDays(days: number): Date {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   chips: { gap: space.sm, paddingTop: space.md, paddingBottom: space.xs },
 });

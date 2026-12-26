@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToastStore, type ToastType } from '@/stores/toastStore';
 import { darkPalette, type Palette } from '@/theme/palette';
 import { elevation } from '@/theme/elevation';
-import { radii, space } from '@/theme/tokens';
+import { radii, sizes, space } from '@/theme/tokens';
 import { useDesign } from '@/theme/useTheme';
 
 import { Icon, type IconName } from './Icon';
@@ -34,11 +34,11 @@ export function ToastHost() {
   const hide = useToastStore((state) => state.hide);
   const insets = useSafeAreaInsets();
   const { palette, isDark } = useDesign();
-  // On the tab screens, sit above the tab bar instead of covering it.
+  // On tab screens sit above the tab bar; on stack screens clear any sticky BottomActionBar.
   const onTabs = useSegments()[0] === '(tabs)';
   const bottom = onTabs
     ? TAB_BAR_HEIGHT + Math.max(insets.bottom, space.md) + space.md
-    : insets.bottom + space.xxl;
+    : Math.max(insets.bottom, space.lg) + sizes.button + space.xxl;
 
   useEffect(() => {
     if (!toast) return;

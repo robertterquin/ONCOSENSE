@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, type PressableProps } from 'react-native';
+import { Pressable, StyleSheet, type PressableProps, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useTransition } from '@/theme/motion';
@@ -20,11 +20,25 @@ export function PressableScale({
   ...rest
 }: PressableScaleProps) {
   const [pressed, setPressed] = useState(false);
-  const transition = useTransition('fast', feedback === 'scale' ? 'transform' : 'opacity');
   // A variable, not a literal: Expo's generated types (local only, gitignored) require
   // `hovered`, while CI's plain React Native types reject it as an unknown property.
   const state = { pressed, hovered: false };
   const resolved = typeof style === 'function' ? style(state) : style;
+  const callerProperty = (
+    StyleSheet.flatten(resolved) as
+      | { transitionProperty?: keyof ViewStyle | (keyof ViewStyle)[] }
+      | undefined
+  )?.transitionProperty;
+  const ownProperty: keyof ViewStyle = feedback === 'scale' ? 'transform' : 'opacity';
+  const mergedProperties = callerProperty
+    ? Array.from(
+        new Set<keyof ViewStyle>([
+          ownProperty,
+          ...(Array.isArray(callerProperty) ? callerProperty : [callerProperty]),
+        ]),
+      )
+    : ownProperty;
+  const transition = useTransition('fast', mergedProperties);
   return (
     <AnimatedPressable
       {...rest}

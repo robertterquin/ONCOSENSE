@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,10 +36,12 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
       animationType={reduceMotion ? 'fade' : 'slide'}
       onRequestClose={onClose}
       statusBarTranslucent>
-      <View style={styles.root}>
+      <KeyboardAvoidingView
+        style={styles.root}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={`Dismiss ${title}`}
           onPress={onClose}
           style={styles.backdrop}
         />
@@ -42,7 +52,7 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
             { backgroundColor: palette.surface, paddingBottom: insets.bottom + space.lg },
           ]}>
           <View style={[styles.handle, { backgroundColor: palette.border }]} />
-          <ScrollView contentContainerStyle={styles.content}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Text variant="heading" accessibilityRole="header">
               {title}
             </Text>
@@ -52,7 +62,7 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
             <Button title="Close" variant="secondary" onPress={onClose} />
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

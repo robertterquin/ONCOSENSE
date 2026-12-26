@@ -2,7 +2,7 @@ import * as Print from 'expo-print';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { userDisplayName } from '@/api/auth';
 import {
@@ -207,20 +207,23 @@ export default function SummaryScreen() {
   };
 
   return (
-    <Screen
-      back={{ label: 'Journey', onPress: close }}
-      title="Summary for your doctor"
-      subtitle="A standardized clinical PDF you can send or print. Nothing is shared until you choose where."
-      bottomBar={
-        <BottomActionBar>
-          <Button
-            title={Platform.OS === 'web' ? 'Print or save as PDF' : 'Share PDF'}
-            icon="share"
-            loading={sharing}
-            onPress={share}
-          />
-        </BottomActionBar>
-      }>
+    <KeyboardAvoidingView
+      style={styles.fill}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen
+        back={{ label: 'Journey', onPress: close }}
+        title="Summary for your doctor"
+        subtitle="A standardized clinical PDF you can send or print. Nothing is shared until you choose where."
+        bottomBar={
+          <BottomActionBar>
+            <Button
+              title={Platform.OS === 'web' ? 'Print or save as PDF' : 'Share PDF'}
+              icon="share"
+              loading={sharing}
+              onPress={share}
+            />
+          </BottomActionBar>
+        }>
       <SegmentedControl<Range>
         accessibilityLabel="Time period"
         value={range}
@@ -347,6 +350,7 @@ export default function SummaryScreen() {
         </Section>
       ))}
     </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -359,6 +363,7 @@ const TREND_TEXT = {
 const TREND_TONE = { better: 'help', worse: 'sunInk', 'about the same': 'muted' } as const;
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   statsGrid: { gap: space.sm },
   statsRow: { flexDirection: 'row', gap: space.sm },
   // One block in the card (no divider inside), padded like the card's rows.

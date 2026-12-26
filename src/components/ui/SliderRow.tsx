@@ -36,7 +36,7 @@ export function SliderRow({
     <View style={styles.container}>
       <View style={styles.top}>
         <Text variant="section">{label}</Text>
-        <Text variant="strong" tone="action" {...decorative}>
+        <Text variant="strong" tone="action" style={styles.value} {...decorative}>
           {valueText}
         </Text>
       </View>
@@ -69,10 +69,18 @@ const styles = StyleSheet.create({
   container: { gap: space.sm },
   top: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    gap: space.md,
+    columnGap: space.md,
+    rowGap: space.xs,
   },
+  value: { flexShrink: 1 },
   slider: { height: sizes.touch },
-  ends: { flexDirection: 'row', justifyContent: 'space-between' },
+  ends: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
 });

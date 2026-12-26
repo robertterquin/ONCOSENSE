@@ -178,9 +178,7 @@ export function Screen({
                 {back.label}
               </Text>
             </Pressable>
-          ) : (
-            <View />
-          )}
+          ) : null}
           {watchScroll ? (
             <Animated.View
               pointerEvents="none"
@@ -191,8 +189,10 @@ export function Screen({
                 {barTitle}
               </Text>
             </Animated.View>
-          ) : null}
-          <View style={styles.actions}>{actions}</View>
+          ) : (
+            <View style={styles.fill} />
+          )}
+          {actions ? <View style={styles.actions}>{actions}</View> : null}
         </View>
       ) : null}
       {scroll ? (
@@ -230,7 +230,8 @@ export function Screen({
             styles.compactBar,
             fade,
             {
-              height: insets.top + sizes.touch,
+              minHeight: insets.top + sizes.touch,
+              paddingTop: insets.top + space.xs,
               backgroundColor: palette.ground,
               borderBottomColor: palette.line,
               opacity: collapsed ? 1 : 0,
@@ -266,16 +267,13 @@ const styles = StyleSheet.create({
   barSide: { flex: 1 },
   barEnd: { flexDirection: 'row', justifyContent: 'flex-end' },
   barTitle: { flexShrink: 1, textAlign: 'center' },
-  // Centred across the whole bar, under the back link and actions.
+  // Sits between back and actions in normal flex flow so it never overlaps at Larger text.
   innerTitle: {
-    position: 'absolute',
-    left: 96,
-    right: 96,
-    bottom: 0,
-    top: 0,
+    flex: 1,
+    minWidth: 0,
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: space.md,
+    justifyContent: 'center',
+    paddingHorizontal: space.sm,
   },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   content: { paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.lg },
@@ -293,7 +291,8 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    paddingBottom: space.md,
+    paddingHorizontal: space.xl,
+    paddingBottom: space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });

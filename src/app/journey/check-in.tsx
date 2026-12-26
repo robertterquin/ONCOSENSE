@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { newJourneyId } from '@/api/journey';
 import { MoodPicker } from '@/components/journey/MoodPicker';
@@ -162,17 +162,20 @@ function CheckInForm({ existing, today }: { existing?: JourneyEntry; today: Date
   const toggle = (part: Part) => setOpen((list) => ({ ...list, [part]: !list[part] }));
 
   return (
-    <Screen
-      sheet={{
-        title: isToday ? 'Check-in' : 'Edit check-in',
-        onCancel: close,
-        done: { label: 'Save', onPress: submit, loading: save.isPending },
-      }}
-      bottomBar={
-        <BottomActionBar>
-          <Button title="Save check-in" loading={save.isPending} onPress={submit} />
-        </BottomActionBar>
-      }>
+    <KeyboardAvoidingView
+      style={styles.flex1}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Screen
+        sheet={{
+          title: isToday ? 'Check-in' : 'Edit check-in',
+          onCancel: close,
+          done: { label: 'Save', onPress: submit, loading: save.isPending },
+        }}
+        bottomBar={
+          <BottomActionBar>
+            <Button title="Save check-in" loading={save.isPending} onPress={submit} />
+          </BottomActionBar>
+        }>
       <Section
         title="How are you feeling?"
         subtitle={formatLongDate(existing?.date ?? new Date())}
@@ -285,6 +288,7 @@ function CheckInForm({ existing, today }: { existing?: JourneyEntry; today: Date
         </Section>
       ) : null}
     </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
