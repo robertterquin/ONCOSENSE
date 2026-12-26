@@ -22,8 +22,8 @@ import {
   cancerAppliesToSex,
   followSummary,
   QUESTION_FOR,
+  SCREENING_QUESTIONS,
   type CancerKey,
-  type ScreeningAnswers,
 } from '@/lib/screening';
 import { useUser } from '@/stores/authStore';
 import { useSelfCheckStore } from '@/stores/selfCheckStore';
@@ -36,46 +36,22 @@ import type { CancerType } from '@/types/cancerType';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/learn'));
 
-type Answer = NonNullable<ScreeningAnswers[keyof ScreeningAnswers]>;
-
-const QUESTIONS: Record<
-  keyof ScreeningAnswers,
-  { text: string; note: string; answers: { value: Answer; label: string }[] }
-> = {
-  heavySmoker: {
-    text: 'Have you smoked about a pack a day for 20 years or more?',
-    note: 'Now or in the past, however long ago you stopped, or the same over more years (half a pack for 40). Screening is for people at high risk.',
-    answers: [
-      { value: 'yes', label: 'Yes' },
-      { value: 'no', label: 'No' },
-      { value: 'unsaid', label: "I'd rather not say" },
-    ],
-  },
-  hepatitis: {
-    text: 'Do you have cirrhosis, or hepatitis B?',
-    note: 'Cirrhosis from any cause counts, including from hepatitis C. People with these have regular liver checks; everyone else follows the warning signs.',
-    answers: [
-      { value: 'cirrhosis', label: 'Cirrhosis' },
-      { value: 'hepatitis-b', label: 'Hepatitis B' },
-      { value: 'no', label: 'Neither' },
-      { value: 'unsaid', label: "I'd rather not say" },
-    ],
-  },
-};
-
 export default function YourCancersScreen() {
   const cancers = useCancerTypes();
   const { followed, careTeamCancer } = useSelfChecks();
   const user = useUser();
   const sex = userGender(user);
+  const normalizedSex = sex?.toLowerCase();
   const age = userAge(user);
   const answers = useSelfCheckStore((state) => state.answers);
   const setFollowed = useSelfCheckStore((state) => state.setFollowed);
   const setAnswer = useSelfCheckStore((state) => state.setAnswer);
   const [asking, setAsking] = useState<CancerType | null>(null);
+  // Keep initial order stable while toggling so rows don't jump under the user's thumb.
+  const [initialOrder] = useState<CancerKey[]>(() => followed);
 
   const follow = (key: CancerKey, on: boolean) => {
-    setFollowed(on ? [...followed, key] : followed.filter((item) => item !== key));
+    setFollowed(on ? [...new Set([...followed, key])] : followed.filter((item) => item !== key));
     void rescheduleSelfCheckReminder();
   };
   const toggle = (cancer: CancerType) => {
@@ -89,7 +65,7 @@ export default function YourCancersScreen() {
     .filter((cancer) => cancerAppliesToSex(cancerKeyword(cancer.name), sex))
     .sort((a, b) => {
       const rank = (cancer: CancerType) => {
-        const index = followed.indexOf(cancerKeyword(cancer.name));
+        const index = initialOrder.indexOf(cancerKeyword(cancer.name));
         return index === -1 ? Infinity : index;
       };
       return rank(a) - rank(b) || a.name.localeCompare(b.name);
@@ -99,8 +75,8 @@ export default function YourCancersScreen() {
   return (
     <Screen back={{ label: 'Back', onPress: back }} title="Your cancers">
       <Text variant="supporting" tone="muted">
-        {sex === 'Male' || sex === 'Female'
-          ? `Set for ${sex === 'Male' ? 'a man' : 'a woman'}${age ? ` of ${age}` : ''}. Follow any that matter to you.`
+        {normalizedSex === 'male' || normalizedSex === 'female'
+          ? `Set for ${normalizedSex === 'male' ? 'a man' : 'a woman'}${age ? ` of ${age}` : ''}. Follow any that matter to you.`
           : 'Follow the cancers that apply to you or run in your family.'}
       </Text>
       {cancers.isPending ? (
@@ -112,6 +88,7 @@ export default function YourCancersScreen() {
           {list.map((cancer) => {
             const key = cancerKeyword(cancer.name);
             const on = followed.includes(key);
+            const rowQuestion = QUESTION_FOR[key];
             if (key === careTeamCancer) {
               return (
                 <ListRow
@@ -122,12 +99,15 @@ export default function YourCancersScreen() {
                 />
               );
             }
+            const summary = followSummary(key, age, answers, sex);
+            const canEditRisk = Boolean(rowQuestion && answers[rowQuestion]);
             return (
               <ListRow
                 key={cancer.id}
                 icon={iconForCancer(cancer.name)}
                 title={cancer.name}
-                subtitle={followSummary(key, age, answers, sex)}
+                subtitle={canEditRisk ? `${summary} · Tap to update risk answer` : summary}
+                onPress={rowQuestion ? () => setAsking(cancer) : undefined}
                 accessory={
                   <Switch
                     accessibilityLabel={`Follow ${cancer.name.toLowerCase()}`}
@@ -148,12 +128,12 @@ export default function YourCancersScreen() {
       <Sheet visible={asking !== null} onClose={() => setAsking(null)} title={asking?.name ?? ''}>
         {question ? (
           <>
-            <Text variant="section">{QUESTIONS[question].text}</Text>
+            <Text variant="section">{SCREENING_QUESTIONS[question].text}</Text>
             <Text variant="supporting" tone="muted">
-              {QUESTIONS[question].note}
+              {SCREENING_QUESTIONS[question].note}
             </Text>
             <Section>
-              {QUESTIONS[question].answers.map((answer) => (
+              {SCREENING_QUESTIONS[question].answers.map((answer) => (
                 <ListRow
                   key={answer.value}
                   title={answer.label}

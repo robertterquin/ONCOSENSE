@@ -113,8 +113,8 @@ describe('cancerAppliesToSex', () => {
 });
 
 describe('primaryAction', () => {
-  const kind = (cancer: string, age: number | null, answers = {}) => {
-    const action = primaryAction(cancer, age, answers);
+  const kind = (cancer: string, age: number | null, answers = {}, sex: string | null = null) => {
+    const action = primaryAction(cancer, age, answers, sex);
     return action.kind === 'screening' ? action.test.id : action.kind;
   };
 
@@ -123,5 +123,13 @@ describe('primaryAction', () => {
     expect(kind('breast', 30)).toBe('self-check');
     expect(kind('ovarian', 30)).toBe('signs');
     expect(kind('lung', 60, { heavySmoker: 'yes' })).toBe('lung-ct');
+  });
+
+  it('does not offer opposite-sex screening tests', () => {
+    expect(kind('cervical', 35, {}, 'Male')).toBe('signs');
+    expect(kind('breast', 50, {}, 'Male')).toBe('self-check');
+    expect(kind('prostate', 55, {}, 'Female')).toBe('signs');
+    expect(defaultFollowed('female', 47)).toEqual(['cervical', 'breast', 'colorectal']);
+    expect(defaultFollowed('male', 60)).toEqual(['colorectal', 'prostate']);
   });
 });

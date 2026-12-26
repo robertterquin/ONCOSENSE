@@ -35,6 +35,9 @@ export type ScreeningTest = {
   source: string;
 };
 
+const isMale = (sex: string | null) => sex?.toLowerCase() === 'male';
+const isFemale = (sex: string | null) => sex?.toLowerCase() === 'female';
+
 const within = (age: number | null, from: number, to = Infinity) =>
   age === null || (age >= from && age <= to);
 
@@ -50,7 +53,7 @@ export const SCREENING_TESTS: ScreeningTest[] = [
       'Ask a health center or a gynecologist. It takes a few minutes, and some places let you take the sample yourself.',
     months: () => 60,
     howOften: () => 'Every 5 years (Pap smear: every 3)',
-    eligible: (age) => within(age, 25, 65),
+    eligible: (age, _answers, sex) => !isMale(sex) && within(age, 25, 65),
     source: 'WHO, American Cancer Society',
   },
   {
@@ -63,7 +66,7 @@ export const SCREENING_TESTS: ScreeningTest[] = [
     howToGet: 'Book it at a hospital or imaging center. It takes about 20 minutes.',
     months: (age) => (age !== null && age >= 55 ? 24 : 12),
     howOften: (age) => (age !== null && age >= 55 ? 'Every 2 years' : 'Every year'),
-    eligible: (age) => within(age, 40),
+    eligible: (age, _answers, sex) => !isMale(sex) && within(age, 40),
     source: 'American Cancer Society',
   },
   {
@@ -110,7 +113,7 @@ export const SCREENING_TESTS: ScreeningTest[] = [
     // asked; add the question if a clinician wants it.
     eligible: (age, answers, sex) =>
       answers.hepatitis === 'cirrhosis' ||
-      (answers.hepatitis === 'hepatitis-b' && within(age, sex === 'Female' ? 50 : 40)),
+      (answers.hepatitis === 'hepatitis-b' && within(age, isFemale(sex) ? 50 : 40)),
     source: 'American Association for the Study of Liver Diseases (2023)',
   },
   {
@@ -123,7 +126,7 @@ export const SCREENING_TESTS: ScreeningTest[] = [
     howToGet: 'Bring it up at your next check-up and ask about the benefits and harms for you.',
     months: () => null,
     howOften: () => 'Once, then as your doctor advises',
-    eligible: (age) => within(age, 50),
+    eligible: (age, _answers, sex) => !isFemale(sex) && within(age, 50),
     source: 'American Cancer Society, US Preventive Services Task Force',
   },
 ];
@@ -146,6 +149,34 @@ export function cancerAppliesToSex(cancer: CancerKey, sex: string | null): boole
 export const QUESTION_FOR: Partial<Record<CancerKey, keyof ScreeningAnswers>> = {
   lung: 'heavySmoker',
   liver: 'hepatitis',
+};
+
+export type ScreeningAnswerValue = NonNullable<ScreeningAnswers[keyof ScreeningAnswers]>;
+
+/** The lung and liver risk questions shared by Your cancers and Focus onboarding. */
+export const SCREENING_QUESTIONS: Record<
+  keyof ScreeningAnswers,
+  { text: string; note: string; answers: { value: ScreeningAnswerValue; label: string }[] }
+> = {
+  heavySmoker: {
+    text: 'Have you smoked about a pack a day for 20 years or more?',
+    note: 'Now or in the past, however long ago you stopped, or the same over more years (half a pack for 40). Screening is for people at high risk.',
+    answers: [
+      { value: 'yes', label: 'Yes' },
+      { value: 'no', label: 'No' },
+      { value: 'unsaid', label: "I'd rather not say" },
+    ],
+  },
+  hepatitis: {
+    text: 'Do you have cirrhosis, or hepatitis B?',
+    note: 'Cirrhosis from any cause counts, including from hepatitis C. People with these have regular liver checks; everyone else follows the warning signs.',
+    answers: [
+      { value: 'cirrhosis', label: 'Cirrhosis' },
+      { value: 'hepatitis-b', label: 'Hepatitis B' },
+      { value: 'no', label: 'Neither' },
+      { value: 'unsaid', label: "I'd rather not say" },
+    ],
+  },
 };
 
 export type CancerAction =
@@ -193,10 +224,10 @@ export function primaryAction(
  */
 export function defaultFollowed(sex: string | null, age: number | null): CancerKey[] {
   return [
-    ...(sex === 'Female' && within(age, 25, 65) ? ['cervical'] : []),
-    ...(sex === 'Female' && within(age, 40) ? ['breast'] : []),
+    ...(isFemale(sex) && within(age, 25, 65) ? ['cervical'] : []),
+    ...(isFemale(sex) && within(age, 40) ? ['breast'] : []),
     ...(age !== null && age >= 45 && age <= 75 ? ['colorectal'] : []),
-    ...(sex === 'Male' && age !== null && age >= 50 ? ['prostate'] : []),
+    ...(isMale(sex) && age !== null && age >= 50 ? ['prostate'] : []),
   ];
 }
 

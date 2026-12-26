@@ -28,7 +28,7 @@ import { useSelfCheckGuides } from '@/hooks/usePrevention';
 import { queryKeys } from '@/hooks/queryKeys';
 import { bodySystemForCancer, firstSentence, guideForCancer, iconForCancer } from '@/lib/learn';
 import { openWebPage } from '@/lib/links';
-import { primaryAction } from '@/lib/screening';
+import { cancerAppliesToSex, primaryAction } from '@/lib/screening';
 import { useIsSignedIn, useUser } from '@/stores/authStore';
 import { useSelfCheckStore } from '@/stores/selfCheckStore';
 import { radii, space } from '@/theme/tokens';
@@ -327,13 +327,15 @@ function useCheckFor(
 ): { title: string; detail: string; open?: () => void } | null {
   const user = useUser();
   const age = userAge(user);
+  const sex = userGender(user);
   const answers = useSelfCheckStore((state) => state.answers);
   const { careTeamCancer } = useFollowedCancers();
   const key = cancerKeyword(cancer.name);
   if (key === careTeamCancer) {
     return { title: 'Your follow-up', detail: 'Set by your care team' };
   }
-  const action = primaryAction(key, age, answers, userGender(user));
+  if (!cancerAppliesToSex(key, sex)) return null;
+  const action = primaryAction(key, age, answers, sex);
   if (action.kind === 'screening') {
     return {
       title: action.test.title,
