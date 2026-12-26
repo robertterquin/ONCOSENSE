@@ -26,37 +26,41 @@ function useGuard() {
 }
 
 export function useResourceBookmarks() {
-  const saved = useBookmarkedResources().data ?? [];
-  const { toggle } = useToggleResourceBookmark();
+  const query = useBookmarkedResources();
+  const saved = query.data ?? [];
+  const { toggle, isPending } = useToggleResourceBookmark();
   const guard = useGuard();
   const isSaved = (resource: Resource) => saved.some((item) => item.id === resource.id);
   return {
+    saved,
     isSaved,
     toggle: (resource: Resource) =>
       guard(() => {
-        showToast(
-          isSaved(resource) ? 'Removed from saved' : 'Resource saved',
-          isSaved(resource) ? 'info' : 'success',
-        );
-        toggle(resource);
+        if (query.isPending || isPending) return;
+        toggle(resource, {
+          onSuccess: (nowSaved) =>
+            showToast(nowSaved ? 'Resource saved' : 'Removed from saved', nowSaved ? 'success' : 'info'),
+        });
       }),
   };
 }
 
 export function useQuestionBookmarks() {
-  const saved = useBookmarkedQuestions().data ?? [];
-  const { toggle } = useToggleQuestionBookmark();
+  const query = useBookmarkedQuestions();
+  const saved = query.data ?? [];
+  const { toggle, isPending } = useToggleQuestionBookmark();
   const guard = useGuard();
   const isSaved = (question: Question) => saved.some((item) => item.id === question.id);
   return {
+    saved,
     isSaved,
     toggle: (question: Question) =>
       guard(() => {
-        showToast(
-          isSaved(question) ? 'Removed from saved' : 'Question saved',
-          isSaved(question) ? 'info' : 'success',
-        );
-        toggle(question);
+        if (query.isPending || isPending) return;
+        toggle(question, {
+          onSuccess: (nowSaved) =>
+            showToast(nowSaved ? 'Question saved' : 'Removed from saved', nowSaved ? 'success' : 'info'),
+        });
       }),
   };
 }

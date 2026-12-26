@@ -1,12 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 
-import { ListRow, PickerRow, Screen, Section, Switch, Text, TextField } from '@/components/ui';
+import {
+  EmptyState,
+  ListRow,
+  PickerRow,
+  Screen,
+  Section,
+  Switch,
+  Text,
+  TextField,
+} from '@/components/ui';
 import { askQuestionSchema, type AskQuestionForm } from '@/constants/validation';
 import { useCancerTypes, useMyCancer } from '@/hooks/useCancerInfo';
 import { useAskQuestion } from '@/hooks/useCommunity';
+import { useIsSignedIn } from '@/stores/authStore';
 import { useCommunityStore } from '@/stores/communityStore';
 import { showToast } from '@/stores/toastStore';
 import { space } from '@/theme/tokens';
@@ -21,13 +32,14 @@ const NO_CANCER = 'none';
 const close = () => (router.canGoBack() ? router.back() : router.replace('/community'));
 
 export default function AskScreen() {
+  const signedIn = useIsSignedIn();
   const { cancer: fromPage } = useLocalSearchParams<{ cancer?: string }>();
   const myCancer = useMyCancer();
   const cancers = [...(useCancerTypes().data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   const ask = useAskQuestion();
   const anonymousByDefault = useCommunityStore((state) => state.anonymousByDefault);
   const rememberAnonymous = useCommunityStore((state) => state.setAnonymousByDefault);
-  const { control, handleSubmit } = useForm<AskQuestionForm>({
+  const { control, handleSubmit, setValue, formState } = useForm<AskQuestionForm>({
     resolver: zodResolver(askQuestionSchema),
     defaultValues: {
       category: 'Symptoms',
@@ -37,6 +49,26 @@ export default function AskScreen() {
       isAnonymous: anonymousByDefault,
     },
   });
+
+  // Populate the user's own cancer if `useCancerTypes()` resolves after initial mount.
+  useEffect(() => {
+    if (!fromPage && myCancer?.id && !formState.dirtyFields.cancerTypeId) {
+      setValue('cancerTypeId', myCancer.id);
+    }
+  }, [fromPage, myCancer?.id, formState.dirtyFields.cancerTypeId, setValue]);
+
+  if (!signedIn) {
+    return (
+      <Screen sheet={{ title: 'Ask a question', onCancel: close }}>
+        <EmptyState
+          icon="message"
+          title="Sign in to ask a question"
+          message="Questions and answers are saved to your account, and you can still post anonymously."
+          action={{ label: 'Sign in', onPress: () => router.replace('/login') }}
+        />
+      </Screen>
+    );
+  }
 
   const onSubmit = handleSubmit((form) =>
     ask.mutate(

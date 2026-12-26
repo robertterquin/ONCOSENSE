@@ -96,6 +96,7 @@ export function useDeleteQuestion() {
     mutationFn: deleteQuestion,
     onSuccess: (_result, questionId) => {
       queryClient.removeQueries({ queryKey: queryKeys.question(userId, questionId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookmarkedQuestions(userId) });
       return invalidateQuestions(queryClient, userId);
     },
   });
@@ -122,7 +123,11 @@ export function useToggleQuestionUpvote(questionId: string) {
   return useMutation({
     mutationFn: () => toggleQuestionUpvote(questionId),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: upvotedKey });
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: upvotedKey }),
+        queryClient.cancelQueries({ queryKey: queryKeys.question(userId, questionId) }),
+        queryClient.cancelQueries({ queryKey: queryKeys.allQuestions(userId) }),
+      ]);
       const wasUpvoted = queryClient.getQueryData<boolean>(upvotedKey) ?? false;
       queryClient.setQueryData(upvotedKey, !wasUpvoted);
       adjustCounts(wasUpvoted ? -1 : 1);
@@ -188,7 +193,10 @@ export function useToggleAnswerUpvote(questionId: string, answerId: string) {
   return useMutation({
     mutationFn: () => toggleAnswerUpvote(answerId),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: upvotedKey });
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: upvotedKey }),
+        queryClient.cancelQueries({ queryKey: answersKey }),
+      ]);
       const wasUpvoted = queryClient.getQueryData<boolean>(upvotedKey) ?? false;
       queryClient.setQueryData(upvotedKey, !wasUpvoted);
       adjustCount(wasUpvoted ? -1 : 1);

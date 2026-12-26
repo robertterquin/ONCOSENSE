@@ -208,15 +208,14 @@ export async function createAnswer(input: {
   const user = await requireUser('post answers');
 
   const now = toDbTimestamp(new Date());
-  // The Flutter app uses only the `name` metadata key for answers.
-  const name = user.user_metadata?.name;
+  const name = userForumName(user);
   const { data, error } = await supabase
     .from('answers')
     .insert({
       question_id: input.questionId,
       content: input.content,
       user_id: user.id,
-      user_name: input.isAnonymous ? null : typeof name === 'string' ? name : null,
+      user_name: input.isAnonymous ? null : name,
       is_anonymous: input.isAnonymous,
       upvotes: 0,
       created_at: now,

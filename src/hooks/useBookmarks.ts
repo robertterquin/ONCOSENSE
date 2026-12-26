@@ -23,6 +23,7 @@ export function useBookmarkedQuestions() {
   return useQuery({
     queryKey: queryKeys.bookmarkedQuestions(userId),
     queryFn: fetchBookmarkedQuestions,
+    enabled: userId !== null,
   });
 }
 
@@ -31,6 +32,7 @@ export function useBookmarkedResources() {
   return useQuery({
     queryKey: queryKeys.bookmarkedResources(userId),
     queryFn: fetchBookmarkedResources,
+    enabled: userId !== null,
   });
 }
 
@@ -54,10 +56,8 @@ function useToggleBookmark<T>(options: {
     onMutate: async ({ item, save }) => {
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<T[]>(queryKey) ?? [];
-      queryClient.setQueryData<T[]>(
-        queryKey,
-        save ? [item, ...previous] : previous.filter((saved) => !sameItem(saved, item)),
-      );
+      const without = previous.filter((saved) => !sameItem(saved, item));
+      queryClient.setQueryData<T[]>(queryKey, save ? [item, ...without] : without);
       return { previous };
     },
     onError: (error, { save }, context) => {
@@ -67,9 +67,13 @@ function useToggleBookmark<T>(options: {
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 
-  const toggle = (item: T) => {
+  const toggle = (item: T, callbacks?: { onSuccess?: (saved: boolean) => void }) => {
     const list = queryClient.getQueryData<T[]>(queryKey) ?? [];
-    mutation.mutate({ item, save: !list.some((saved) => sameItem(saved, item)) });
+    const save = !list.some((saved) => sameItem(saved, item));
+    mutation.mutate(
+      { item, save },
+      { onSuccess: () => callbacks?.onSuccess?.(save) },
+    );
   };
 
   return { ...mutation, toggle };

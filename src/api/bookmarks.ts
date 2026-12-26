@@ -1,4 +1,4 @@
-import { parseDbTimestamp, parseOptionalDbTimestamp, toDbTimestamp } from '@/lib/dates';
+import { parseOptionalDbTimestamp, toDbTimestamp } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 import type { Question } from '@/types/question';
 import type { Resource } from '@/types/resource';
@@ -14,6 +14,7 @@ import { check, currentUserId, requireUserId } from './errors';
 // ---- Questions (keyed by question id) ----
 
 function questionFromBookmark(row: Row): Question {
+  const createdAt = parseOptionalDbTimestamp(row.question_created_at) ?? new Date(0);
   return {
     id: stringOr(row, 'question_id', ''),
     title: stringOr(row, 'title', ''),
@@ -25,8 +26,8 @@ function questionFromBookmark(row: Row): Question {
     isAnonymous: booleanOr(row, 'is_anonymous', false),
     upvotes: numberOr(row, 'upvotes', 0),
     answerCount: numberOr(row, 'answer_count', 0),
-    createdAt: parseDbTimestamp(row.question_created_at as string),
-    updatedAt: parseDbTimestamp(row.question_updated_at as string),
+    createdAt,
+    updatedAt: parseOptionalDbTimestamp(row.question_updated_at) ?? createdAt,
     isResolved: booleanOr(row, 'is_resolved', false),
     tags: stringArray(row, 'tags'),
     // A saved copy doesn't keep this; the question itself has it.

@@ -26,15 +26,22 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/profil
 export default function SavedScreen() {
   const params = useLocalSearchParams<{ tab?: Kind; kind?: Kind }>();
   const [selectedKind, setSelectedKind] = useState<Kind | null>(null);
+  const questions = useBookmarkedQuestions();
+  const resources = useBookmarkedResources();
 
   const routeKind = (params.tab || params.kind) as Kind | undefined;
   const initialKind =
     routeKind && ['questions', 'contacts'].includes(routeKind) ? routeKind : 'questions';
 
   const kind = selectedKind ?? initialKind;
+  const activeQuery = kind === 'questions' ? questions : resources;
 
   return (
-    <Screen back={{ label: 'Profile', onPress: back }} title="Saved">
+    <Screen
+      back={{ label: 'Profile', onPress: back }}
+      title="Saved"
+      onRefresh={() => void activeQuery.refetch()}
+      refreshing={activeQuery.isRefetching}>
       <SegmentedControl<Kind>
         accessibilityLabel="Saved items"
         value={kind}
@@ -65,7 +72,7 @@ function SavedQuestions() {
       <EmptyState
         icon="bookmark"
         title="No saved questions"
-        message="Tap Save on a question in Community to keep it here."
+        message="Tap the bookmark icon on a question in Community to keep it here."
         action={{ label: 'Go to Community', onPress: () => router.navigate('/community') }}
       />
     );

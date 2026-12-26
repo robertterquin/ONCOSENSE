@@ -19,11 +19,18 @@ type ReportSheetProps = {
   visible: boolean;
   /** "question" or "answer", for the title. */
   what: string;
+  loading?: boolean;
   onCancel: () => void;
-  onSubmit: (report: { reason: string; additionalInfo: string }) => void;
+  onSubmit: (report: { reason: string; additionalInfo: string }, reset: () => void) => void;
 };
 
-export function ReportSheet({ visible, what, onCancel, onSubmit }: ReportSheetProps) {
+export function ReportSheet({
+  visible,
+  what,
+  loading = false,
+  onCancel,
+  onSubmit,
+}: ReportSheetProps) {
   const [reason, setReason] = useState<string | null>(null);
   const [details, setDetails] = useState('');
 
@@ -32,6 +39,7 @@ export function ReportSheet({ visible, what, onCancel, onSubmit }: ReportSheetPr
     setDetails('');
   };
   const close = () => {
+    if (loading) return;
     reset();
     onCancel();
   };
@@ -63,10 +71,8 @@ export function ReportSheet({ visible, what, onCancel, onSubmit }: ReportSheetPr
         title="Send report"
         variant="destructive"
         disabled={!reason}
-        onPress={() => {
-          onSubmit({ reason: reason!, additionalInfo: details.trim() });
-          reset();
-        }}
+        loading={loading}
+        onPress={() => onSubmit({ reason: reason!, additionalInfo: details.trim() }, reset)}
       />
     </Sheet>
   );

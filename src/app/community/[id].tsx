@@ -58,11 +58,13 @@ export default function QuestionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const question = useQuestion(id);
   const answers = useAnswers(id);
+  const bookmarks = useQuestionBookmarks();
   const now = useNow(10_000);
   const signedIn = useIsSignedIn();
   const [showAll, setShowAll] = useState(false);
 
   if (!question.data) {
+    const savedCopy = bookmarks.saved.find((item) => item.id === id);
     return (
       <Screen back={{ label: 'Community', onPress: back }}>
         {question.isPending ? (
@@ -73,7 +75,21 @@ export default function QuestionScreen() {
             onRetry={() => question.refetch()}
           />
         ) : (
-          <EmptyState icon="message" title="This question was removed" />
+          <EmptyState
+            icon="message"
+            title="This question was removed"
+            action={
+              savedCopy
+                ? {
+                    label: 'Remove from saved',
+                    onPress: () => {
+                      bookmarks.toggle(savedCopy);
+                      back();
+                    },
+                  }
+                : undefined
+            }
+          />
         )}
       </Screen>
     );
@@ -81,6 +97,8 @@ export default function QuestionScreen() {
 
   const list = answers.data ?? [];
   const shown = showAll ? list : list.slice(0, FIRST_ANSWERS);
+  const hiddenCount = list.length - FIRST_ANSWERS;
+  const answerCount = answers.isPending ? question.data.answerCount : list.length;
 
   return (
     <KeyboardAvoidingView
@@ -91,7 +109,7 @@ export default function QuestionScreen() {
         navTitle="Question"
         actions={<QuestionActions question={question.data} />}
         bottomBar={signedIn ? <Composer questionId={id} /> : <SignInToAnswer />}>
-        <QuestionHeader question={question.data} now={now} answers={list.length} />
+        <QuestionHeader question={question.data} now={now} answers={answerCount} />
 
         <Section title="Answers" look={list.length ? 'card' : 'plain'} divided={list.length > 0}>
           {answers.isPending ? (
@@ -108,9 +126,9 @@ export default function QuestionScreen() {
               {shown.map((answer) => (
                 <AnswerRow key={answer.id} answer={answer} questionId={id} now={now} />
               ))}
-              {!showAll && list.length > FIRST_ANSWERS ? (
+              {!showAll && hiddenCount > 0 ? (
                 <ListRow
-                  title={`Show ${list.length - FIRST_ANSWERS} more answers`}
+                  title={`Show ${hiddenCount} more ${hiddenCount === 1 ? 'answer' : 'answers'}`}
                   titleTone="action"
                   onPress={() => setShowAll(true)}
                 />
@@ -163,6 +181,7 @@ function QuestionHeader({
         <HelpfulButton
           count={question.upvotes}
           active={upvoted}
+          disabled={toggle.isPending}
           onPress={() =>
             signedIn
               ? toggle.mutate(undefined, { onError: (error) => showToast(error.message, 'error') })
@@ -212,23 +231,26 @@ function QuestionActions({ question }: { question: Question }) {
   const own = userId === question.userId;
   const signedIn = userId !== null;
 
-  const onDelete = async () => {
+  const onDelete = () => {
     setMenu(false);
-    const ok = await confirm({
-      title: 'Delete your question?',
-      message: 'Its answers are deleted too. This can’t be undone.',
-      confirmText: 'Delete',
-      cancelText: 'Keep',
-      destructive: true,
-    });
-    if (!ok) return;
-    remove.mutate(question.id, {
-      onSuccess: () => {
-        showToast('Question deleted');
-        back();
-      },
-      onError: (error) => showToast(error.message, 'error'),
-    });
+    // Let the iOS modal finish dismissing before presenting the confirmation alert.
+    setTimeout(async () => {
+      const ok = await confirm({
+        title: 'Delete your question?',
+        message: 'Its answers are deleted too. This can’t be undone.',
+        confirmText: 'Delete',
+        cancelText: 'Keep',
+        destructive: true,
+      });
+      if (!ok) return;
+      remove.mutate(question.id, {
+        onSuccess: () => {
+          showToast('Question deleted');
+          back();
+        },
+        onError: (error) => showToast(error.message, 'error'),
+      });
+    }, Platform.OS === 'ios' ? 350 : 0);
   };
 
   return (
@@ -260,14 +282,17 @@ function QuestionActions({ question }: { question: Question }) {
       <ReportSheet
         visible={reporting}
         what="question"
+        loading={report.isPending}
         onCancel={() => setReporting(false)}
-        onSubmit={({ reason, additionalInfo }) => {
-          setReporting(false);
+        onSubmit={({ reason, additionalInfo }, reset) => {
           report.mutate(
             { contentType: 'question', contentId: question.id, reason, additionalInfo },
             {
-              onSuccess: () =>
-                showToast('Report sent. Thank you for keeping Community safe.', 'success'),
+              onSuccess: () => {
+                reset();
+                setReporting(false);
+                showToast('Report sent. Thank you for keeping Community safe.', 'success');
+              },
               onError: (error) => showToast(error.message, 'error'),
             },
           );
@@ -283,7 +308,10 @@ function AnswerRow({ answer, questionId, now }: { answer: Answer; questionId: st
   const upvoted = useHasUpvotedAnswer(answer.id).data ?? false;
   const toggle = useToggleAnswerUpvote(questionId, answer.id);
   const remove = useDeleteAnswer(questionId);
+  const report = useReportContent();
+  const [reporting, setReporting] = useState(false);
   const name = answerDisplayName(answer);
+  const own = userId === answer.userId;
 
   const onDelete = async () => {
     const ok = await confirm({
@@ -310,9 +338,17 @@ function AnswerRow({ answer, questionId, now }: { answer: Answer; questionId: st
             detail={formatRelativeTime(answer.createdAt, now)}
           />
         </View>
-        {userId === answer.userId ? (
+        {own ? (
           <IconButton icon="trash" accessibilityLabel="Delete your answer" onPress={onDelete} />
-        ) : null}
+        ) : (
+          <IconButton
+            icon="flag"
+            accessibilityLabel="Report answer"
+            onPress={() =>
+              signedIn ? setReporting(true) : showToast('Sign in to report an answer')
+            }
+          />
+        )}
       </View>
       <View style={styles.answerBody}>
         {answer.isAccepted ? (
@@ -324,6 +360,7 @@ function AnswerRow({ answer, questionId, now }: { answer: Answer; questionId: st
         <HelpfulButton
           count={answer.upvotes}
           active={upvoted}
+          disabled={toggle.isPending}
           onPress={() =>
             signedIn
               ? toggle.mutate(undefined, { onError: (error) => showToast(error.message, 'error') })
@@ -331,6 +368,25 @@ function AnswerRow({ answer, questionId, now }: { answer: Answer; questionId: st
           }
         />
       </View>
+      <ReportSheet
+        visible={reporting}
+        what="answer"
+        loading={report.isPending}
+        onCancel={() => setReporting(false)}
+        onSubmit={({ reason, additionalInfo }, reset) => {
+          report.mutate(
+            { contentType: 'answer', contentId: answer.id, reason, additionalInfo },
+            {
+              onSuccess: () => {
+                reset();
+                setReporting(false);
+                showToast('Report sent. Thank you for keeping Community safe.', 'success');
+              },
+              onError: (error) => showToast(error.message, 'error'),
+            },
+          );
+        }}
+      />
     </View>
   );
 }
@@ -339,17 +395,20 @@ function AnswerRow({ answer, questionId, now }: { answer: Answer; questionId: st
 function HelpfulButton({
   count,
   active,
+  disabled = false,
   onPress,
 }: {
   count: number;
   active: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <PressableScale
       feedback="fade"
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      accessibilityState={{ selected: active, disabled }}
       accessibilityLabel={`Helpful, ${count} ${count === 1 ? 'person' : 'people'}`}
       hitSlop={8}
       onPress={onPress}
@@ -415,6 +474,7 @@ function Composer({ questionId }: { questionId: string }) {
         placeholder={anonymous ? 'Answer anonymously' : 'Write an answer'}
         placeholderTextColor={palette.muted}
         multiline
+        maxLength={2000}
         value={content}
         onChangeText={setContent}
         style={[
