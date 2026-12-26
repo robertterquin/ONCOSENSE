@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Screen, Section, Text } from '@/components/ui';
@@ -16,8 +16,15 @@ type Check = {
   describe: (data: never) => string;
 };
 
+const back = () => (router.canGoBack() ? router.back() : router.replace('/today'));
+
 /** Development-only screen that calls the read-only hooks against Supabase. */
 export default function DataCheckScreen() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <DataCheckContent />;
+}
+
+function DataCheckContent() {
   const signedIn = useIsSignedIn();
   const questions = useQuestions();
   const firstQuestionId = questions.data?.[0]?.id ?? '';
@@ -60,10 +67,8 @@ export default function DataCheckScreen() {
     },
   ];
 
-  if (!__DEV__) return <Redirect href="/" />;
-
   return (
-    <Screen back={{ label: 'Back' }} title="Data check" subtitle="Read-only hooks">
+    <Screen back={{ label: 'Back', onPress: back }} title="Data check" subtitle="Read-only hooks">
       {checks.map(({ label, query, describe }) => (
         <Section key={label} look="tinted" tint="raised">
           <Text variant="row">{label}</Text>

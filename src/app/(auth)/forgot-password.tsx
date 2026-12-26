@@ -27,7 +27,7 @@ export default function ForgotPasswordScreen() {
           {MESSAGES.passwordResetEmailSent}
         </Banner>
         <Banner tone="info">
-          Look in your inbox and spam folder. The link works for 24 hours.
+          Look in your inbox and spam folder. The link works for 1 hour.
         </Banner>
         <Button title="Back to sign in" onPress={backToSignIn} />
         <Button title="Didn't get it? Send again" variant="quiet" onPress={() => reset.reset()} />

@@ -41,8 +41,8 @@ export const useAuthStore = create<AuthState>()(
           // Signing in ends guest mode.
           isGuest: session ? false : state.isGuest,
         })),
-      continueAsGuest: () => set({ isGuest: true }),
-      clear: () => set({ rememberMe: false, isGuest: false }),
+      continueAsGuest: () => set({ session: null, user: null, isGuest: true }),
+      clear: () => set({ session: null, user: null, rememberMe: false, isGuest: false }),
     }),
     {
       name: 'auth',
@@ -55,12 +55,35 @@ export const useAuthStore = create<AuthState>()(
 
 /** Restores the stored session and keeps the store in sync. Returns a cleanup function. */
 export function startAuthListener(): () => void {
-  supabase.auth.getSession().then(({ data }) => {
-    useAuthStore.getState().setSession(data.session);
-  });
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+  let handledInitial = false;
+
+  const handleInitial = (session: Session | null) => {
+    if (handledInitial) return;
+    handledInitial = true;
+    // If "Keep me signed in" was unchecked, drop the persisted session locally at launch
+    // instead of keeping User A authenticated behind the Welcome screen.
+    if (session && !useAuthStore.getState().rememberMe) {
+      useAuthStore.getState().setSession(null);
+      void supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      return;
+    }
+    useAuthStore.getState().setSession(session);
+  };
+
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'INITIAL_SESSION') {
+      handleInitial(session);
+      return;
+    }
+    handledInitial = true;
     useAuthStore.getState().setSession(session);
   });
+
+  supabase.auth
+    .getSession()
+    .then(({ data: sessionData }) => handleInitial(sessionData.session))
+    .catch(() => handleInitial(null));
+
   return () => data.subscription.unsubscribe();
 }
 

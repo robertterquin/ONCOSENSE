@@ -22,7 +22,7 @@ import { clearSelfChecks, startSelfCheckSync, syncSelfChecks } from '@/lib/selfC
 import { startAuthListener, useAuthStore, useUserId } from '@/stores/authStore';
 import { useDesign } from '@/theme/useTheme';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const SHEETS = [
   'journey/check-in',
@@ -76,7 +76,7 @@ export default function RootLayout() {
   }, [palette]);
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
+    if (ready) void SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
 
   // After the navigator is mounted, so a tapped notification can open its screen.

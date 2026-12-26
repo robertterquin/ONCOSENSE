@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Screen, Section, Text } from '@/components/ui';
@@ -7,11 +7,18 @@ import { hasPermission, scheduledSummary } from '@/lib/notifications/device';
 import { sendTestNotification } from '@/lib/notifications/service';
 import { useNotificationPrefs } from '@/stores/notificationStore';
 
+const back = () => (router.canGoBack() ? router.back() : router.replace('/today'));
+
 /**
  * Development-only screen listing the reminders scheduled on this device, for the
  * Phase 6 device check (14 pending with every type on). Open /dev/notifications.
  */
 export default function NotificationCheckScreen() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <NotificationCheckContent />;
+}
+
+function NotificationCheckContent() {
   const prefs = useNotificationPrefs();
   const query = useQuery({
     queryKey: ['dev', 'scheduled-notifications'],
@@ -23,10 +30,11 @@ export default function NotificationCheckScreen() {
     gcTime: 0,
   });
 
-  if (!__DEV__) return <Redirect href="/" />;
-
   return (
-    <Screen back={{ label: 'Back' }} title="Scheduled reminders" subtitle="Development check">
+    <Screen
+      back={{ label: 'Back', onPress: back }}
+      title="Scheduled reminders"
+      subtitle="Development check">
       <Section look="tinted" tint="raised">
         <Text variant="row">
           Permission: {query.data ? (query.data.permission ? 'granted' : 'not granted') : '…'}

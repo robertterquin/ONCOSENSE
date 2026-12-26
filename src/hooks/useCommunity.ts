@@ -53,6 +53,7 @@ export function useAnswers(questionId: string) {
   return useQuery({
     queryKey: queryKeys.answers(questionId),
     queryFn: () => fetchAnswers(questionId),
+    enabled: Boolean(questionId),
   });
 }
 

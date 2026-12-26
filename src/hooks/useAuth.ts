@@ -46,6 +46,7 @@ export function useSignUp() {
       signUp(input.email.trim(), input.password, input.metadata),
     onSuccess: ({ session }) => {
       if (session) {
+        useAuthStore.getState().setRememberMe(true);
         showToast('Welcome to OncoSense', 'success');
         router.replace('/journey/focus');
       } else {
@@ -71,6 +72,9 @@ export function useSignOut() {
     mutationFn: async () => {
       try {
         await signOut();
+      } catch {
+        // Offline or expired session: still clear the local Supabase token.
+        await signOut('local').catch(() => undefined);
       } finally {
         useAuthStore.getState().clear();
         queryClient.clear();
@@ -82,6 +86,9 @@ export function useSignOut() {
 
 /** "Continue as Guest": browse without an account until the app is closed. */
 export function continueAsGuest() {
+  if (useAuthStore.getState().session) {
+    void signOut('local').catch(() => undefined);
+  }
   useAuthStore.getState().continueAsGuest();
   router.replace('/today');
 }
