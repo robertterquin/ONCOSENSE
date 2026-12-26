@@ -12,6 +12,7 @@ import {
   useArrival,
   Chip,
   IconButton,
+  ListRow,
   Screen,
   SearchField,
   Section,
@@ -45,11 +46,14 @@ async function askQuestion(signedIn: boolean) {
   if (ok) router.push('/login');
 }
 
+const PAGE_SIZE = 20;
+
 export default function CommunityTab() {
   const signedIn = useIsSignedIn();
   const [searchText, setSearchText] = useState('');
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
+  const [limit, setLimit] = useState(PAGE_SIZE);
   // Opens on the person's own cancer ("Which cancer?"); All and the topics are a tap away.
   const myCancer = useMyCancer();
   const [onMyCancer, setOnMyCancer] = useState(true);
@@ -61,12 +65,16 @@ export default function CommunityTab() {
     searchQuery,
     cancer: cancerFilter && { id: cancerFilter.id, keyword: cancerKeyword(cancerFilter.name) },
     sortBy: 'recent',
+    limit,
   });
 
-  // Search runs on submit, and clearing the box resets it.
+  // Search runs on submit, and clearing the box (or whitespace only) resets it.
   const onChangeSearch = (text: string) => {
     setSearchText(text);
-    if (!text) setSearchQuery(null);
+    if (!text.trim()) {
+      setSearchQuery(null);
+      setLimit(PAGE_SIZE);
+    }
   };
 
   const arrived = useArrival(questions.isPending);
@@ -93,7 +101,10 @@ export default function CommunityTab() {
         placeholder="Search questions"
         value={searchText}
         onChangeText={onChangeSearch}
-        onSubmitEditing={() => setSearchQuery(searchText.trim() || null)}
+        onSubmitEditing={() => {
+          setSearchQuery(searchText.trim() || null);
+          setLimit(PAGE_SIZE);
+        }}
       />
       <ScrollView
         horizontal
@@ -107,8 +118,11 @@ export default function CommunityTab() {
             label={myCancer.name}
             selected={cancerFilter !== null}
             onPress={() => {
+              setSearchText('');
+              setSearchQuery(null);
               setCategory(null);
               setOnMyCancer(true);
+              setLimit(PAGE_SIZE);
             }}
           />
         ) : null}
@@ -121,6 +135,7 @@ export default function CommunityTab() {
             onPress={() => {
               setCategory(topic);
               setOnMyCancer(false);
+              setLimit(PAGE_SIZE);
             }}
           />
         ))}
@@ -159,6 +174,17 @@ export default function CommunityTab() {
                 {questions.data.map((question) => (
                   <QuestionRow key={question.id} question={question} now={now} />
                 ))}
+                {questions.data.length >= limit || questions.isPlaceholderData ? (
+                  <ListRow
+                    title={questions.isPlaceholderData ? 'Loading more…' : 'Show more'}
+                    titleTone={questions.isPlaceholderData ? 'muted' : 'action'}
+                    onPress={
+                      questions.isPlaceholderData
+                        ? undefined
+                        : () => setLimit((current) => current + PAGE_SIZE)
+                    }
+                  />
+                ) : null}
               </Section>
               <Text variant="caption" tone="muted" style={styles.footer}>
                 Answers come from members, not doctors. Share experiences, not diagnoses.

@@ -182,10 +182,14 @@ export function CancerTypes({
 }) {
   const [selectedSystem, setSelectedSystem] = useState<BodySystem>('All');
   const sorted = [...cancers].sort((a, b) => a.name.localeCompare(b.name));
+  const hasSelectedSystem =
+    selectedSystem === 'All' ||
+    sorted.some((c) => bodySystemForCancer(c.name) === selectedSystem);
+  const activeSystem: BodySystem = hasSelectedSystem ? selectedSystem : 'All';
   const filtered =
-    selectedSystem === 'All'
+    activeSystem === 'All'
       ? sorted
-      : sorted.filter((c) => bodySystemForCancer(c.name) === selectedSystem);
+      : sorted.filter((c) => bodySystemForCancer(c.name) === activeSystem);
 
   return (
     <View style={styles.sectionGap}>
@@ -207,7 +211,7 @@ export function CancerTypes({
                 key={system}
                 kind="radio"
                 label={system === 'All' ? `All (${count})` : `${system} (${count})`}
-                selected={selectedSystem === system}
+                selected={activeSystem === system}
                 onPress={() => setSelectedSystem(system)}
               />
             );

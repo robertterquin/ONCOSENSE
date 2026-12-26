@@ -133,13 +133,28 @@ describe('searchUniversal', () => {
     expect(resByDetail.tips).toHaveLength(1);
   });
 
-  it('matches resources by name, location, address, or description', () => {
+  it('matches resources by name, location, address, type, phone, or description', () => {
     const resByName = searchUniversal(mockData, 'Hope');
     expect(resByName.resources).toHaveLength(1);
     expect(resByName.resources[0].id).toBe('hope-center');
 
     const resByLoc = searchUniversal(mockData, 'Manila');
     expect(resByLoc.resources).toHaveLength(1);
+
+    const resByPhone = searchUniversal(mockData, '8999-0000');
+    expect(resByPhone.resources).toHaveLength(1);
+
+    const resByTypeWords = searchUniversal(mockData, 'screening center');
+    expect(resByTypeWords.resources).toHaveLength(1);
+  });
+
+  it('matches multi-word queries across different fields of an item', () => {
+    const res = searchUniversal(mockData, 'breast mammogram');
+    expect(res.cancers).toHaveLength(1);
+    expect(res.cancers[0].id).toBe('breast-cancer');
+
+    const noMatch = searchUniversal(mockData, 'breast prostate');
+    expect(noMatch.cancers).toHaveLength(0);
   });
 
   it('matches community questions by title, content, or tags', () => {
@@ -161,6 +176,7 @@ describe('searchUniversal', () => {
 
   it('has non-empty suggested searches', () => {
     expect(SUGGESTED_SEARCHES.length).toBeGreaterThan(0);
-    expect(SUGGESTED_SEARCHES).toContain('Breast self-exam');
+    expect(SUGGESTED_SEARCHES).toContain('Breast');
+    expect(SUGGESTED_SEARCHES).toContain('Screening center');
   });
 });

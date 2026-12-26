@@ -28,6 +28,17 @@ export function useQuestions(filters: QuestionFilters = {}) {
   return useQuery({
     queryKey: queryKeys.questions(userId, filters),
     queryFn: () => fetchQuestions(filters),
+    placeholderData: (previousData, previousQuery) => {
+      if (!previousData || !previousQuery) return undefined;
+      const prevFilters = previousQuery.queryKey[3] as QuestionFilters | undefined;
+      if (!prevFilters) return undefined;
+      const sameScope =
+        (prevFilters.category ?? null) === (filters.category ?? null) &&
+        (prevFilters.searchQuery ?? null) === (filters.searchQuery ?? null) &&
+        (prevFilters.cancer?.id ?? null) === (filters.cancer?.id ?? null) &&
+        (prevFilters.sortBy ?? 'recent') === (filters.sortBy ?? 'recent');
+      return sameScope ? previousData : undefined;
+    },
   });
 }
 

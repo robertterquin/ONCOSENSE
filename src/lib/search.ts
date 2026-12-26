@@ -23,12 +23,12 @@ export type UniversalSearchResults = {
 
 const lower = (text: string) => text.trim().toLowerCase();
 
-const matches = (query: string, ...fields: (string | null | undefined | string[])[]) =>
-  fields.some((field) =>
-    Array.isArray(field)
-      ? field.some((item) => lower(item).includes(query))
-      : field !== null && field !== undefined && lower(field).includes(query),
-  );
+const matches = (words: string[], ...fields: (string | null | undefined | string[])[]) => {
+  const haystack = fields
+    .flatMap((field) => (Array.isArray(field) ? field : field ? [field] : []))
+    .map(lower);
+  return words.every((word) => haystack.some((item) => item.includes(word)));
+};
 
 /**
  * Universal search across all OncoSense domains:
@@ -39,9 +39,9 @@ const matches = (query: string, ...fields: (string | null | undefined | string[]
  * - Community discussions & survivor questions
  */
 export function searchUniversal(data: SearchableData, rawQuery: string): UniversalSearchResults {
-  const query = lower(rawQuery);
+  const words = lower(rawQuery).split(/\s+/).filter(Boolean);
 
-  if (!query) {
+  if (words.length === 0) {
     return {
       cancers: [],
       guides: [],
@@ -53,23 +53,32 @@ export function searchUniversal(data: SearchableData, rawQuery: string): Univers
   }
 
   const cancers = data.cancers.filter((c) =>
-    matches(query, c.name, c.description, c.symptoms, c.riskFactors, c.screeningMethods),
+    matches(
+      words,
+      c.name,
+      c.description,
+      c.symptoms,
+      c.riskFactors,
+      c.preventionTips,
+      c.screeningMethods,
+      c.earlyDetectionInfo,
+    ),
   );
 
   const guides = data.guides.filter((g) =>
-    matches(query, g.title, g.cancerType, g.description, g.warningSigns),
+    matches(words, g.title, g.cancerType, g.description, g.warningSigns),
   );
 
   const tips = data.tips.filter((t) =>
-    matches(query, t.title, t.description, t.category, t.sourceName, t.detailedInfo),
+    matches(words, t.title, t.description, t.category, t.sourceName, t.detailedInfo),
   );
 
   const resources = data.resources.filter((r) =>
-    matches(query, r.name, r.description, r.address, r.location, r.type),
+    matches(words, r.name, r.description, r.address, r.location, r.type, r.phone),
   );
 
   const questions = data.questions.filter((q) =>
-    matches(query, q.title, q.content, q.category, q.tags),
+    matches(words, q.title, q.content, q.category, q.tags),
   );
 
   const totalCount =
@@ -86,12 +95,12 @@ export function searchUniversal(data: SearchableData, rawQuery: string): Univers
 }
 
 export const SUGGESTED_SEARCHES = [
-  'Breast self-exam',
-  'Colorectal screening',
-  'Managing fatigue',
-  'Diet and nutrition',
-  'Free screening centers',
-  'Chemotherapy support',
-  'Skin check',
-  'Quit smoking',
+  'Breast',
+  'Colorectal',
+  'Mammogram',
+  'Smoke-free',
+  'HPV vaccine',
+  'Screening center',
+  'Support group',
+  'Financial support',
 ] as const;

@@ -8,6 +8,7 @@ import { GuideRow, HabitInfoRow, PreventionDetailSheet } from '@/components/lear
 import {
   Chip,
   EmptyState,
+  ErrorState,
   ListRow,
   Screen,
   SearchField,
@@ -17,6 +18,7 @@ import {
 import { HABITS } from '@/constants/habits';
 import { useCancerTypes } from '@/hooks/useCancerInfo';
 import { useQuestions } from '@/hooks/useCommunity';
+import { useFocus } from '@/hooks/useFocus';
 import { useNow } from '@/hooks/useNow';
 import { useAllResources } from '@/hooks/useResources';
 import { useSelfChecks } from '@/hooks/useSelfChecks';
@@ -48,16 +50,34 @@ export default function SearchScreen() {
   const selectedHabit = HABITS.find((habit) => habit.id === selectedTip?.id) ?? null;
 
   const now = useNow(30_000);
+  const focus = useFocus();
+  const hideChecks = focus === 'treatment';
+  const visibleFilters = hideChecks ? FILTERS.filter((f) => f.id !== 'guides') : FILTERS;
+  const activeFilter: DomainFilter = hideChecks && filter === 'guides' ? 'all' : filter;
+
   const cancersQuery = useCancerTypes();
   const checks = useSelfChecks(now);
   const resourcesQuery = useAllResources();
-  const questionsQuery = useQuestions({ sortBy: 'recent' });
+  const questionsQuery = useQuestions({ sortBy: 'recent', limit: 100 });
 
   const isDataLoading =
     cancersQuery.isLoading ||
-    checks.query.isLoading ||
+    (!hideChecks && checks.query.isLoading) ||
     resourcesQuery.isLoading ||
     questionsQuery.isLoading;
+
+  const allRemoteFailed =
+    cancersQuery.isError &&
+    resourcesQuery.isError &&
+    questionsQuery.isError &&
+    (hideChecks || checks.query.isError);
+
+  const retryFailed = () => {
+    if (cancersQuery.isError) void cancersQuery.refetch();
+    if (!hideChecks && checks.query.isError) void checks.query.refetch();
+    if (resourcesQuery.isError) void resourcesQuery.refetch();
+    if (questionsQuery.isError) void questionsQuery.refetch();
+  };
 
   const flattenedResources = useMemo<Resource[]>(() => {
     const data = resourcesQuery.data;
@@ -73,12 +93,12 @@ export default function SearchScreen() {
   const searchableData = useMemo(
     () => ({
       cancers: cancersQuery.data ?? [],
-      guides: checks.all.map((s) => s.guide),
+      guides: hideChecks ? [] : checks.all.map((s) => s.guide),
       tips: HABITS,
       resources: flattenedResources,
       questions: questionsQuery.data ?? [],
     }),
-    [cancersQuery.data, checks.all, flattenedResources, questionsQuery.data],
+    [cancersQuery.data, checks.all, flattenedResources, hideChecks, questionsQuery.data],
   );
 
   const trimmedQuery = query.trim();
@@ -114,14 +134,27 @@ export default function SearchScreen() {
     }
   };
 
-  const showGuides = (filter === 'all' || filter === 'guides') && results.guides.length > 0;
-  const showCancers = (filter === 'all' || filter === 'cancers') && results.cancers.length > 0;
-  const showHabits = (filter === 'all' || filter === 'habits') && results.tips.length > 0;
-  const showHelp = (filter === 'all' || filter === 'help') && results.resources.length > 0;
+  const showGuides =
+    !hideChecks && (activeFilter === 'all' || activeFilter === 'guides') && results.guides.length > 0;
+  const showCancers =
+    (activeFilter === 'all' || activeFilter === 'cancers') && results.cancers.length > 0;
+  const showHabits =
+    (activeFilter === 'all' || activeFilter === 'habits') && results.tips.length > 0;
+  const showHelp =
+    (activeFilter === 'all' || activeFilter === 'help') && results.resources.length > 0;
   const showCommunity =
-    (filter === 'all' || filter === 'community') && results.questions.length > 0;
+    (activeFilter === 'all' || activeFilter === 'community') && results.questions.length > 0;
 
-  const filteredCount = filter === 'all' ? results.totalCount : countForFilter(filter);
+  const filteredCount = activeFilter === 'all' ? results.totalCount : countForFilter(activeFilter);
+  const activeFilterLabel =
+    visibleFilters.find((f) => f.id === activeFilter)?.label.toLowerCase() ?? activeFilter;
+  const activeFilterErrored =
+    filteredCount === 0 &&
+    ((activeFilter === 'all' && allRemoteFailed) ||
+      (activeFilter === 'guides' && checks.query.isError) ||
+      (activeFilter === 'cancers' && cancersQuery.isError) ||
+      (activeFilter === 'help' && resourcesQuery.isError) ||
+      (activeFilter === 'community' && questionsQuery.isError));
 
   return (
     <Screen back={{ label: 'Back', onPress: backAction }} title="Search">
@@ -141,12 +174,12 @@ export default function SearchScreen() {
           contentContainerStyle={styles.filterScroll}
           accessibilityRole="radiogroup"
           accessibilityLabel="Filter by category">
-          {FILTERS.map((f) => (
+          {visibleFilters.map((f) => (
             <Chip
               key={f.id}
               kind="radio"
               label={`${f.label} (${countForFilter(f.id)})`}
-              selected={filter === f.id}
+              selected={activeFilter === f.id}
               onPress={() => setFilter(f.id)}
             />
           ))}
@@ -156,13 +189,18 @@ export default function SearchScreen() {
       {trimmedQuery ? (
         isDataLoading ? (
           <SkeletonList count={4} />
+        ) : activeFilterErrored ? (
+          <ErrorState
+            message="Couldn't load search results. Check your connection and try again."
+            onRetry={retryFailed}
+          />
         ) : filteredCount === 0 ? (
           <EmptyState
             icon="search"
             title={`No results for "${trimmedQuery}"`}
             message={
-              filter !== 'all'
-                ? `No results in ${filter}. Try switching to "All" or searching for a different keyword.`
+              activeFilter !== 'all'
+                ? `No results in ${activeFilterLabel}. Try switching to "All" or searching for a different keyword.`
                 : 'Try searching for symptoms, early detection steps, screening centers, or community questions.'
             }
           />
