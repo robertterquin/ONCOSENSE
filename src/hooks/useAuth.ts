@@ -129,10 +129,11 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: async () => {
       await deleteAccount();
+      // The server already removed the user; drop only the local session so we don't hit
+      // a guaranteed-401 network sign-out, then clear device state and query cache.
+      await signOut('local').catch(() => undefined);
       useAuthStore.getState().clear();
       queryClient.clear();
-      // The server already removed the user; this just drops the local session.
-      await signOut().catch(() => undefined);
     },
     onSuccess: () => {
       router.replace('/welcome');

@@ -38,8 +38,8 @@ export async function signIn(email: string, password: string) {
   return data;
 }
 
-export async function signOut(): Promise<void> {
-  const { error } = await supabase.auth.signOut();
+export async function signOut(scope?: 'global' | 'local' | 'others'): Promise<void> {
+  const { error } = await supabase.auth.signOut(scope ? { scope } : undefined);
   throwIfAuthError(error);
 }
 
@@ -142,11 +142,20 @@ export function cancerFreeDateFromMetadata(user: User | null): Date | null {
 export async function deleteAccount(): Promise<void> {
   const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
   if (error) {
-    const status = (error as { context?: { status?: number } }).context?.status;
+    const context = (error as { context?: { status?: number; json?: () => Promise<unknown> } })
+      .context;
+    const status = context?.status;
+    let detail: string | null = null;
+    try {
+      const body = (await context?.json?.()) as { error?: unknown } | undefined;
+      if (typeof body?.error === 'string' && body.error) detail = body.error;
+    } catch {
+      // Response body wasn't JSON; fall back to the SDK error message.
+    }
     throw new ApiError(
       status === 404
         ? 'Account deletion is not set up yet. Please contact support@oncosense.app.'
-        : `Failed to delete account: ${error.message}`,
+        : (detail ?? `Failed to delete account: ${error.message}`),
       error,
     );
   }

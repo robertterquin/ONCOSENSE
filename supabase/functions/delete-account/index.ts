@@ -42,16 +42,22 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-  // Identify the caller from their own session token.
+  // Identify the caller from their Bearer JWT token.
   const authHeader = req.headers.get('Authorization') ?? '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  if (!token) return jsonResponse({ error: 'Not signed in' }, 401);
+
   const userClient = createClient(url, anonKey, {
-    global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: userData, error: userError } = await userClient.auth.getUser();
+  const { data: userData, error: userError } = await userClient.auth.getUser(token);
   if (userError || !userData.user) return jsonResponse({ error: 'Not signed in' }, 401);
   const userId = userData.user.id;
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   try {
     // Votes: remove the user's votes, then recount what they voted on (the count
@@ -60,14 +66,20 @@ Deno.serve(async (req) => {
     check('read question votes', questionVotes.error);
     check('delete question votes', (await admin.from('question_votes').delete().eq('user_id', userId)).error);
     for (const vote of questionVotes.data ?? []) {
-      await admin.rpc('decrement_question_upvotes', { question_id_param: vote.question_id });
+      const rpc = await admin.rpc('decrement_question_upvotes', {
+        question_id_param: vote.question_id,
+      });
+      check('recount question upvotes', rpc.error);
     }
 
     const answerVotes = await admin.from('answer_votes').select('answer_id').eq('user_id', userId);
     check('read answer votes', answerVotes.error);
     check('delete answer votes', (await admin.from('answer_votes').delete().eq('user_id', userId)).error);
     for (const vote of answerVotes.data ?? []) {
-      await admin.rpc('decrement_answer_upvotes', { answer_id_param: vote.answer_id });
+      const rpc = await admin.rpc('decrement_answer_upvotes', {
+        answer_id_param: vote.answer_id,
+      });
+      check('recount answer upvotes', rpc.error);
     }
 
     // The user's own questions, with everything attached to them.
@@ -95,7 +107,10 @@ Deno.serve(async (req) => {
       check('delete votes on answers', (await admin.from('answer_votes').delete().in('answer_id', ownAnswerIds)).error);
       check('delete answers', (await admin.from('answers').delete().in('id', ownAnswerIds)).error);
       for (const answer of answers.data ?? []) {
-        await admin.rpc('decrement_answer_count', { question_id_param: answer.question_id });
+        const rpc = await admin.rpc('decrement_answer_count', {
+          question_id_param: answer.question_id,
+        });
+        check('recount answer count', rpc.error);
       }
     }
 
