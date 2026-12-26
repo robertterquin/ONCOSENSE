@@ -36,7 +36,11 @@ export function mergeSelfChecks(
   const lastDone = { ...local.lastDone };
   const localState = { ...local, snoozedUntil: null };
   const history: Record<string, CheckEntry[]> = {};
-  for (const id of Object.keys(lastDone)) history[id] = historyFor(localState, id);
+  const allLocalIds = new Set([...Object.keys(lastDone), ...Object.keys(local.history ?? {})]);
+  for (const id of allLocalIds) {
+    history[id] = historyFor(localState, id);
+    if (!lastDone[id] && history[id][0]?.date) lastDone[id] = history[id][0].date;
+  }
   // A row from before the history column counts its last check as its only entry.
   const cloudHistory = (row: SelfCheckRow): CheckEntry[] =>
     row.history?.length
@@ -44,6 +48,9 @@ export function mergeSelfChecks(
       : row.last_done
         ? [{ date: row.last_done, changed: false }]
         : [];
+  const sameHistory = (a: CheckEntry[], b: CheckEntry[]) =>
+    a.length === b.length &&
+    a.every((entry, i) => time(entry.date) === time(b[i].date) && entry.changed === b[i].changed);
   for (const row of cloud) {
     if (row.last_done && time(row.last_done) > time(lastDone[row.guide_id])) {
       lastDone[row.guide_id] = row.last_done;
@@ -58,7 +65,7 @@ export function mergeSelfChecks(
       return (
         !current ||
         time(current.last_done) !== time(row.last_done) ||
-        cloudHistory(current).length !== row.history.length
+        !sameHistory(cloudHistory(current), row.history)
       );
     });
   return { ...merged, upload };

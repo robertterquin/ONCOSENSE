@@ -47,10 +47,13 @@ describe('mergeSelfChecks', () => {
         ],
       },
     ];
-    expect(mergeSelfChecks(local, cloud).history?.skin).toEqual([
+    const merged = mergeSelfChecks(local, cloud);
+    expect(merged.history?.skin).toEqual([
       { date: '2026-10-20T09:00:00.000', changed: true },
       { date: '2026-09-20T09:00:00.000', changed: false },
     ]);
+    // Uploads the row even though last_done and history length matched, because `changed` flipped true.
+    expect(merged.upload.map((row) => row.guide_id)).toEqual(['skin']);
   });
 });
 

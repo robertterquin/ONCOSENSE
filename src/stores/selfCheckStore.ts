@@ -48,11 +48,14 @@ export const useSelfCheckStore = create<SelfCheckStore>()(
       markDone: (guideId, when = new Date(), changed = false) =>
         set((state) => {
           const date = toDbTimestamp(when);
+          const nextHistory = mergeHistory([{ date, changed }], historyFor(state, guideId));
           return {
-            lastDone: { ...state.lastDone, [guideId]: date },
+            // Keep the newest check date as lastDone so backdated screening records don't
+            // overwrite a newer test and flip it back to "Due now".
+            lastDone: { ...state.lastDone, [guideId]: nextHistory[0]?.date ?? date },
             history: {
               ...state.history,
-              [guideId]: mergeHistory([{ date, changed }], historyFor(state, guideId)),
+              [guideId]: nextHistory,
             },
             snoozedUntil: null,
           };

@@ -118,6 +118,15 @@ describe('self-check store', () => {
       { date: '2026-09-25T09:00:00.000', changed: false },
     ]);
   });
+
+  it('keeps the newest date in lastDone when recording an older backdated test', () => {
+    const { markDone } = useSelfCheckStore.getState();
+    markDone('screening:mammogram', new Date(2026, 9, 25, 9, 0));
+    markDone('screening:mammogram', new Date(2025, 9, 25, 9, 0));
+    expect(useSelfCheckStore.getState().lastDone['screening:mammogram']).toBe(
+      '2026-10-25T09:00:00.000',
+    );
+  });
 });
 
 describe('community store', () => {

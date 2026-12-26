@@ -7,6 +7,7 @@ import {
   BottomActionBar,
   Button,
   EmptyState,
+  ErrorState,
   LoadingState,
   Screen,
   StepList,
@@ -15,6 +16,7 @@ import {
 import { useCancerTypes } from '@/hooks/useCancerInfo';
 import { useSelfChecks } from '@/hooks/useSelfChecks';
 import { cancerKeyword } from '@/lib/help';
+import { rescheduleSelfCheckReminder } from '@/lib/notifications/service';
 import { signsId, SIGNS_EVERY_MONTHS, type CancerKey } from '@/lib/screening';
 import { useSelfCheckStore } from '@/stores/selfCheckStore';
 import { showToast } from '@/stores/toastStore';
@@ -28,6 +30,11 @@ import type { CancerType } from '@/types/cancerType';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/today'));
 
+const formatList = (items: string[]) =>
+  items.length <= 1
+    ? (items[0] ?? '')
+    : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
 export default function SignsCheckScreen() {
   const { cancer: only } = useLocalSearchParams<{ cancer?: string }>();
   const { signs } = useSelfChecks();
@@ -36,7 +43,7 @@ export default function SignsCheckScreen() {
   const [answers, setAnswers] = useState<boolean[]>([]);
   const [finished, setFinished] = useState(false);
 
-  const list: { key: CancerKey; cancer: CancerType | null }[] = only
+  const rawList: { key: CancerKey; cancer: CancerType | null }[] = only
     ? [
         {
           key: only,
@@ -44,10 +51,15 @@ export default function SignsCheckScreen() {
         },
       ]
     : signs.map((item) => ({ key: item.cancerKey, cancer: item.cancer }));
+  // Only ask about cancers whose signs actually loaded.
+  const list = rawList.filter(
+    (entry): entry is { key: CancerKey; cancer: CancerType } =>
+      entry.cancer !== null && entry.cancer.symptoms.length > 0,
+  );
   const current = answers.length;
   const item = finished ? undefined : list[current];
-  const name = (entry: (typeof list)[number]) => entry.cancer?.name ?? entry.key;
-  const short = (entry: (typeof list)[number]) => name(entry).replace(/ cancer$/, '');
+  const name = (entry: (typeof list)[number]) => entry.cancer.name;
+  const short = (entry: (typeof list)[number]) => name(entry).replace(/ cancer$/i, '');
 
   const answer = (yes: boolean) => {
     const all = [...answers, yes];
@@ -55,6 +67,7 @@ export default function SignsCheckScreen() {
     if (all.length < list.length) return;
     const now = new Date();
     list.forEach((entry, index) => markDone(signsId(entry.key), now, all[index]));
+    void rescheduleSelfCheckReminder();
     if (all.some(Boolean)) return setFinished(true);
     showToast(`Thanks. We'll ask again in ${SIGNS_EVERY_MONTHS} months.`, 'success');
     back();
@@ -69,9 +82,33 @@ export default function SignsCheckScreen() {
     );
   }
 
+  if (cancers.isError) {
+    return (
+      <Screen back={{ label: 'Back', onPress: back }} title="Signs check">
+        <ErrorState
+          message="Couldn't load the warning signs. Check your connection and try again."
+          onRetry={() => void cancers.refetch()}
+        />
+      </Screen>
+    );
+  }
+
+  if (only && !list.length) {
+    return (
+      <Screen back={{ label: 'Back', onPress: back }} title="Signs check">
+        <ErrorState message="We couldn't find the warning signs for this cancer." />
+      </Screen>
+    );
+  }
+
+  const stepBack =
+    !finished && current > 0
+      ? { label: `Step ${current}`, onPress: () => setAnswers((prev) => prev.slice(0, -1)) }
+      : { label: 'Back', onPress: back };
+
   return (
     <Screen
-      back={{ label: 'Back', onPress: back }}
+      back={stepBack}
       title="Signs check"
       subtitle={[`Every ${SIGNS_EVERY_MONTHS} months`, list.map(short).join(', ')]
         .filter(Boolean)
@@ -95,7 +132,7 @@ export default function SignsCheckScreen() {
       {finished ? (
         <>
           <Text variant="supporting" tone="muted">
-            {`You noticed signs of ${noticed.map((entry) => name(entry).toLowerCase()).join(' and ')}.`}
+            {`You noticed signs of ${formatList(noticed.map((entry) => name(entry).toLowerCase()))}.`}
           </Text>
           <SeeADoctor />
         </>
@@ -117,7 +154,7 @@ export default function SignsCheckScreen() {
                   : name(entry),
             }))}
             current={current}>
-            <SignList signs={item.cancer?.symptoms ?? []} />
+            <SignList signs={item.cancer.symptoms} />
             {/* Some signs shouldn't wait the 2 weeks (ACS, NHS). */}
             <Text variant="strong" tone="sunInk">
               Bleeding you can&apos;t explain, or a new lump: see a doctor even if it&apos;s

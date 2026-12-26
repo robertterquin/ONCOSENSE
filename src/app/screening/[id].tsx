@@ -16,6 +16,7 @@ import {
   StepList,
   Text,
 } from '@/components/ui';
+import { useNow } from '@/hooks/useNow';
 import { useSelfChecks } from '@/hooks/useSelfChecks';
 import {
   formatLongDate,
@@ -23,7 +24,9 @@ import {
   formatShortMonthDay,
   parseDbTimestamp,
 } from '@/lib/dates';
-import { SCREENING_TESTS, screeningId } from '@/lib/screening';
+import { rescheduleSelfCheckReminder } from '@/lib/notifications/service';
+import { nextDueAfter, SCREENING_TESTS, screeningId } from '@/lib/screening';
+import { historyFor, lastDoneDate } from '@/lib/selfCheck';
 import { useUser } from '@/stores/authStore';
 import { useSelfCheckStore } from '@/stores/selfCheckStore';
 import { showToast } from '@/stores/toastStore';
@@ -40,8 +43,10 @@ export default function ScreeningScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const test = SCREENING_TESTS.find((item) => item.id === id);
   const age = userAge(useUser());
-  const status = useSelfChecks().screenings.find((item) => item.test?.id === id);
-  const markDone = useSelfCheckStore((state) => state.markDone);
+  const now = useNow(60_000);
+  const followedStatus = useSelfChecks(now).screenings.find((item) => item.test?.id === id);
+  const storeState = useSelfCheckStore();
+  const markDone = storeState.markDone;
   const [current, setCurrent] = useState(0);
   const [recording, setRecording] = useState(false);
   const [date, setDate] = useState(() => new Date());
@@ -53,24 +58,40 @@ export default function ScreeningScreen() {
       </Screen>
     );
   }
+  const historyKey = screeningId(test);
+  const history = followedStatus?.history ?? historyFor(storeState, historyKey);
+  const lastDone = followedStatus?.lastDone ?? lastDoneDate(storeState, historyKey);
+  const due =
+    followedStatus !== undefined
+      ? followedStatus.due
+      : lastDone
+        ? nextDueAfter(lastDone, test.months(age), now)
+        : null;
+  const isDue =
+    followedStatus !== undefined
+      ? followedStatus.isDue
+      : due !== null && due.getTime() <= now.getTime();
   const talk = test.months(age) === null;
   const doneLabel = talk ? "I've talked to my doctor" : "I've had it";
 
   const save = () => {
-    markDone(screeningId(test), date);
+    markDone(historyKey, date);
+    void rescheduleSelfCheckReminder();
     setRecording(false);
     showToast(talk ? 'Noted' : `${test.title} recorded`, 'success');
   };
 
-  const next = !status
-    ? 'Follow this cancer in Your cancers to keep track.'
-    : status.due === null
-      ? `Done ${formatShortDate(status.lastDone!)}.`
-      : status.isDue
-        ? status.lastDone
-          ? `Last done ${formatShortDate(status.lastDone)}. Due now.`
+  const next = !followedStatus && !lastDone
+    ? 'Follow this cancer in Your cancers to keep track, or record it here.'
+    : due === null && lastDone
+      ? `Done ${formatShortDate(lastDone)}.`
+      : isDue
+        ? lastDone
+          ? `Last done ${formatShortDate(lastDone)}. Due now.`
           : 'Not recorded yet. Record it once you’ve had it.'
-        : `Next on ${formatLongDate(status.due)}.`;
+        : due
+          ? `Next on ${formatLongDate(due)}.`
+          : 'Not recorded yet. Record it once you’ve had it.';
   const steps = [
     { title: 'What it finds', body: <Text variant="reading">{test.about}</Text> },
     {
@@ -124,10 +145,10 @@ export default function ScreeningScreen() {
         current={current}
         total={steps.length}
         tag={
-          status?.due
-            ? status.isDue
+          due
+            ? isDue
               ? { tone: 'due', label: 'Due now' }
-              : { tone: 'next', label: `Next ${formatShortMonthDay(status.due)}` }
+              : { tone: 'next', label: `Next ${formatShortMonthDay(due)}` }
             : undefined
         }
       />
@@ -135,9 +156,9 @@ export default function ScreeningScreen() {
         {steps[current].body}
       </StepList>
 
-      {status?.history.length ? (
+      {history.length ? (
         <Section title="Your tests">
-          {status.history.slice(0, 6).map((entry) => (
+          {history.slice(0, 6).map((entry) => (
             <ListRow key={entry.date} title={formatShortDate(parseDbTimestamp(entry.date))} />
           ))}
         </Section>
@@ -153,7 +174,7 @@ export default function ScreeningScreen() {
             text={formatShortDate(date)}
             value={date}
             onChange={setDate}
-            maximumDate={new Date()}
+            maximumDate={now}
           />
         </Section>
         <Button title="Save" onPress={save} />

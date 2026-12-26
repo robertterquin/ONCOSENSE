@@ -8,6 +8,7 @@ import {
   BottomActionBar,
   Button,
   EmptyState,
+  ErrorState,
   Icon,
   ListRow,
   LoadingState,
@@ -17,6 +18,7 @@ import {
   StepList,
   Text,
 } from '@/components/ui';
+import { useCancerTypes } from '@/hooks/useCancerInfo';
 import { markSelfCheckDone, useSelfChecks } from '@/hooks/useSelfChecks';
 import { formatShortMonthDay } from '@/lib/dates';
 import { iconForCancer } from '@/lib/learn';
@@ -33,16 +35,30 @@ import { useDesign } from '@/theme/useTheme';
 const back = () => (router.canGoBack() ? router.back() : router.replace('/today'));
 const openGuide = (id: string) => router.push({ pathname: '/learn/check/[id]', params: { id } });
 
+const formatList = (items: string[]) =>
+  items.length <= 1
+    ? (items[0] ?? '')
+    : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
 export default function BodyCheckScreen() {
   const { mine, query } = useSelfChecks();
+  const cancers = useCancerTypes();
   const { palette } = useDesign();
-  // The guides due when the check started (once they've loaded); finishing one doesn't
-  // drop it from the flow.
-  const [queue, setQueue] = useState<string[] | null>(null);
-  if (queue === null && !query.isPending) {
-    setQueue(mine.filter((status) => status.isDue).map((status) => status.guide.id));
-  }
-  const guides = (queue ?? []).flatMap(
+  // While nothing has been recorded yet, follow the live due list (so returning from
+  // "Your cancers" picks up newly followed checks). Once the user starts stepping or
+  // records a guide, lock the list in the event handler so finished guides stay folded.
+  const [lockedIds, setLockedIds] = useState<string[] | null>(null);
+  const loading = query.isPending || cancers.isPending;
+  const failed = query.isError || cancers.isError;
+  const dueIds = mine
+    .filter((status) => status.isDue && status.guide.steps.length > 0)
+    .map((status) => status.guide.id);
+  const activeIds = lockedIds ?? dueIds;
+  const lockQueue = () => {
+    if (lockedIds === null) setLockedIds(activeIds);
+  };
+
+  const guides = activeIds.flatMap(
     (id) => mine.find((status) => status.guide.id === id)?.guide ?? [],
   );
   const [index, setIndex] = useState(0);
@@ -56,10 +72,11 @@ export default function BodyCheckScreen() {
   const finished = guides.length > 0 && results.length === guides.length;
   const total = guides.reduce((sum, item) => sum + item.steps.length, 0);
   const before = guides.slice(0, index).reduce((sum, item) => sum + item.steps.length, 0);
-  const lastStep = guide ? step === guide.steps.length - 1 : false;
+  const lastStep = guide ? step >= guide.steps.length - 1 : false;
 
   const record = (result: boolean | null = changed) => {
     if (!guide || result === null) return;
+    lockQueue();
     const next = markSelfCheckDone(guide, result);
     setResults((list) => [...list, result]);
     setNextDue((current) => (current && current < next ? current : next));
@@ -73,10 +90,24 @@ export default function BodyCheckScreen() {
     .filter(Boolean)
     .join(' · ');
 
-  if (queue === null) {
+  if (loading) {
     return (
       <Screen back={{ label: 'Back', onPress: back }} title="Monthly body check">
         <LoadingState message="Loading your checks" />
+      </Screen>
+    );
+  }
+
+  if (failed) {
+    return (
+      <Screen back={{ label: 'Back', onPress: back }} title="Monthly body check">
+        <ErrorState
+          message="Couldn't load your checks. Check your connection and try again."
+          onRetry={() => {
+            void query.refetch();
+            void cancers.refetch();
+          }}
+        />
       </Screen>
     );
   }
@@ -120,6 +151,7 @@ export default function BodyCheckScreen() {
     );
   }
 
+  const changedGuides = guides.filter((_, i) => results[i]);
   const bottomBar = finished ? (
     <BottomActionBar>
       <Button title="Done" onPress={back} />
@@ -138,7 +170,11 @@ export default function BodyCheckScreen() {
     <BottomActionBar>
       <Button
         title={lastStep ? `Finish ${guide.cancerType.toLowerCase()} check` : 'Next step'}
-        onPress={lastStep ? () => setAsking(true) : () => setStep(step + 1)}
+        onPress={() => {
+          lockQueue();
+          if (lastStep) setAsking(true);
+          else setStep(step + 1);
+        }}
       />
     </BottomActionBar>
   );
@@ -158,8 +194,13 @@ export default function BodyCheckScreen() {
       subtitle={subtitle}
       bottomBar={bottomBar}>
       {finished ? (
-        results.some(Boolean) ? (
-          <SeeADoctor />
+        changedGuides.length ? (
+          <>
+            <Text variant="supporting" tone="muted">
+              {`You noted a change in your ${formatList(changedGuides.map((g) => g.title.toLowerCase()))}.`}
+            </Text>
+            <SeeADoctor />
+          </>
         ) : (
           <View style={styles.done} accessibilityLiveRegion="polite">
             <RibbonMark height={96} weight={18} color={palette.action} draw />
