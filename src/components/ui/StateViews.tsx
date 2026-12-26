@@ -32,19 +32,41 @@ type LoadingStateProps = {
 
 export function LoadingState({ message, variant }: LoadingStateProps) {
   const { palette } = useDesign();
+  const label = message ?? 'Loading';
 
-  if (variant === 'learn') return <SkeletonLearn />;
-  if (variant === 'journey') return <SkeletonJourney />;
-  if (variant === 'community') return <SkeletonCommunity />;
-  if (variant === 'help') return <SkeletonHelp />;
-  if (variant === 'list') return <SkeletonList count={4} />;
-  if (variant === 'card') return <SkeletonCard />;
+  const skeleton =
+    variant === 'learn' ? (
+      <SkeletonLearn />
+    ) : variant === 'journey' ? (
+      <SkeletonJourney />
+    ) : variant === 'community' ? (
+      <SkeletonCommunity />
+    ) : variant === 'help' ? (
+      <SkeletonHelp />
+    ) : variant === 'list' ? (
+      <SkeletonList count={4} />
+    ) : variant === 'card' ? (
+      <SkeletonCard />
+    ) : null;
+
+  if (skeleton) {
+    return (
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={label}
+        accessibilityState={{ busy: true }}>
+        {skeleton}
+      </View>
+    );
+  }
 
   return (
     <View
       style={styles.container}
       accessibilityRole="progressbar"
-      accessibilityLabel={message ?? 'Loading'}>
+      accessibilityLabel={label}
+      accessibilityState={{ busy: true }}>
       <ActivityIndicator size="large" color={palette.action} />
       {message ? (
         <Text variant="supporting" tone="muted">

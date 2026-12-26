@@ -74,7 +74,7 @@ export function Button({
   accessibilityHint,
   style,
 }: ButtonProps) {
-  const { palette } = useDesign();
+  const { palette, highReadability } = useDesign();
   const look = LOOKS[variant];
   const inactive = disabled || loading;
   const textColor = palette[look.text];
@@ -94,6 +94,7 @@ export function Button({
         styles.button,
         !fullWidth && styles.hug,
         small && styles.small,
+        highReadability && (small ? styles.smallHighReadability : styles.highReadability),
         {
           backgroundColor:
             look.background === 'transparent' ? 'transparent' : palette[look.background],
@@ -141,7 +142,8 @@ export function IconButton({
   size = 48,
   style,
 }: IconButtonProps) {
-  const { palette } = useDesign();
+  const { palette, highReadability } = useDesign();
+  const effectiveSize = highReadability ? Math.max(size, 52) : size;
   const background =
     look === 'primary'
       ? palette.action
@@ -158,7 +160,7 @@ export function IconButton({
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      hitSlop={Math.max(0, (sizes.touch - size) / 2)}
+      hitSlop={Math.max(0, (sizes.touch - effectiveSize) / 2)}
       onPress={() => {
         haptics.lightImpact();
         onPress();
@@ -166,10 +168,15 @@ export function IconButton({
       style={[
         styles.iconButton,
         fill,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: background },
+        {
+          width: effectiveSize,
+          height: effectiveSize,
+          borderRadius: effectiveSize / 2,
+          backgroundColor: background,
+        },
         style,
       ]}>
-      <Icon name={icon} size={Math.round(size * 0.44)} color={color} />
+      <Icon name={icon} size={Math.round(effectiveSize * 0.44)} color={color} />
     </PressableScale>
   );
 }
@@ -189,6 +196,14 @@ const styles = StyleSheet.create({
     minHeight: sizes.touch,
     paddingHorizontal: space.lg,
     borderRadius: radii.round,
+  },
+  highReadability: {
+    minHeight: sizes.button + 8,
+    paddingHorizontal: space.xxl,
+  },
+  smallHighReadability: {
+    minHeight: sizes.touch + 6,
+    paddingHorizontal: space.xl,
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   label: { flexShrink: 1, textAlign: 'center' },

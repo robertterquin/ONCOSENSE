@@ -61,7 +61,7 @@ export function NextStepPanel({
   return (
     <PanelSurface>
       {due ? (
-        <Tag tone="due" label={status} />
+        <Tag tone="dueOnPanel" label={status} />
       ) : (
         <View style={styles.status}>
           <Icon name={statusIcon} size={18} color={palette.onPanelAccent} />

@@ -7,10 +7,11 @@ import { useDesign } from '@/theme/useTheme';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
-export type TagTone = 'due' | 'done' | 'next';
+export type TagTone = 'due' | 'dueOnPanel' | 'done' | 'next';
 
 const TAGS: Record<TagTone, { background: keyof Palette; color: keyof Palette }> = {
   due: { background: 'action', color: 'onAction' },
+  dueOnPanel: { background: 'onPanel', color: 'panel' },
   done: { background: 'helpTint', color: 'onHelpTint' },
   next: { background: 'raised', color: 'action' },
 };

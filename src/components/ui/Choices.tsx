@@ -69,7 +69,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
 }: SegmentedControlProps<T>) {
-  const { palette, isDark } = useDesign();
+  const { palette, isDark, highReadability } = useDesign();
   const isCompact = options.length >= 4;
   const glide = useTransition('base', 'left');
   const [width, setWidth] = useState(0);
@@ -101,8 +101,18 @@ export function SegmentedControl<T extends string>({
               bottom: inset,
               width: segment,
               left: inset + index * (segment + gap),
-              // Dark mode lifts the thumb a step above the track instead of shadowing it.
-              backgroundColor: isDark ? palette.border : palette.surface,
+              // Dark mode lifts the thumb a step above the track; high-readability dark uses
+              // the deep surface with an action border so white text stays well above WCAG AAA.
+              backgroundColor: isDark
+                ? highReadability
+                  ? palette.surface
+                  : palette.border
+                : palette.surface,
+              ...(isDark &&
+                highReadability && {
+                  borderWidth: 1.5,
+                  borderColor: palette.action,
+                }),
             },
           ]}
         />
@@ -180,13 +190,14 @@ export function Checkbox({
   onChange: (checked: boolean) => void;
   accessibilityLabel: string;
 }) {
-  const { palette } = useDesign();
+  const { palette, highReadability } = useDesign();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={accessibilityLabel}
-      hitSlop={8}
+      // 24 pt circle + 10 pt hitSlop on each side = 44 pt minimum touch target (48 pt in Easier Reading).
+      hitSlop={highReadability ? 12 : 10}
       onPress={() => onChange(!checked)}
       style={[
         checkboxStyles.circle,

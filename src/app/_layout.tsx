@@ -9,6 +9,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -89,6 +90,10 @@ export default function RootLayout() {
     }
     previousUserId.current = userId;
   }, [sessionRestored, userId]);
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(palette.ground).catch(() => undefined);
+  }, [palette.ground]);
 
   // Web: the browser's 1px focus ring is hard to see, so keyboard focus gets a two-tone
   // ring (surface inside, action outside) that shows on light, dark and the violet panel.

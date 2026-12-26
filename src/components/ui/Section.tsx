@@ -78,7 +78,7 @@ export function Section({
             layout={ROW_LAYOUT}
             exiting={ROW_EXIT}>
             {divided && index > 0 ? (
-              <Divider color={look === 'tinted' ? tintedLine(isDark) : undefined} />
+              <Divider color={look === 'tinted' ? palette.tintEdge : undefined} />
             ) : null}
             {item}
           </Animated.View>
@@ -90,10 +90,6 @@ export function Section({
 
 const ROW_LAYOUT = LinearTransition.duration(DURATION.base);
 const ROW_EXIT = FadeOut.duration(DURATION.fast);
-
-// On a tinted container (sun, teal) a violet line looks off; a wash of ink suits any tint.
-const tintedLine = (isDark: boolean) =>
-  isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(34, 26, 54, 0.14)';
 
 /** Line between rows, indented past the icon tile when `inset` is set. */
 export function Divider({ inset = 0, color }: { inset?: number; color?: string }) {

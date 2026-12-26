@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Palette } from '@/theme/palette';
@@ -68,6 +68,13 @@ export function ListRow({
 }: ListRowProps) {
   const { palette } = useDesign();
   const tile = TILES[iconTone];
+  const badgeLabel =
+    isValidElement<{ label?: unknown }>(badge) && typeof badge.props.label === 'string'
+      ? badge.props.label
+      : null;
+  const computedLabel =
+    accessibilityLabel ??
+    [title, subtitle, badgeLabel, status?.label, trailing].filter(Boolean).join(', ');
 
   const body = (
     <>
@@ -105,10 +112,7 @@ export function ListRow({
         <PressableScale
           feedback="fade"
           accessibilityRole="button"
-          accessibilityLabel={
-            accessibilityLabel ??
-            [title, subtitle, status?.label, trailing].filter(Boolean).join(', ')
-          }
+          accessibilityLabel={computedLabel}
           accessibilityHint={accessibilityHint}
           onPress={() => {
             haptics.lightImpact();
@@ -118,7 +122,10 @@ export function ListRow({
           {body}
         </PressableScale>
       ) : (
-        <View style={styles.main} accessible={!accessory} accessibilityLabel={accessibilityLabel}>
+        <View
+          style={styles.main}
+          accessible={!accessory}
+          accessibilityLabel={!accessory ? computedLabel : undefined}>
           {body}
         </View>
       )}

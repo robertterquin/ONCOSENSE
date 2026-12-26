@@ -49,29 +49,31 @@ export function PickerRow<T extends string>({
         <Icon name="selector" size={18} tone="action" />
       </PressableScale>
       <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
-        <Section>
-          {options.map((option) => {
-            const selected = option.value === value;
-            return (
-              <PressableScale
-                key={option.value}
-                feedback="fade"
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                onPress={() => {
-                  haptics.selection();
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-                style={styles.row}>
-                <Text variant={selected ? 'strong' : 'row'} style={styles.label}>
-                  {option.label}
-                </Text>
-                {selected ? <Icon name="check" size={22} tone="action" bold /> : null}
-              </PressableScale>
-            );
-          })}
-        </Section>
+        <View accessibilityRole="radiogroup" accessibilityLabel={label}>
+          <Section>
+            {options.map((option) => {
+              const selected = option.value === value;
+              return (
+                <PressableScale
+                  key={option.value}
+                  feedback="fade"
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  onPress={() => {
+                    haptics.selection();
+                    onChange(option.value);
+                    setOpen(false);
+                  }}
+                  style={styles.row}>
+                  <Text variant={selected ? 'strong' : 'row'} style={styles.label}>
+                    {option.label}
+                  </Text>
+                  {selected ? <Icon name="check" size={22} tone="action" bold /> : null}
+                </PressableScale>
+              );
+            })}
+          </Section>
+        </View>
       </Sheet>
     </>
   );

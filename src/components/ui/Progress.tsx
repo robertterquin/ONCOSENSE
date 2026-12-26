@@ -68,7 +68,7 @@ const STEP_DETAIL = FadeIn.duration(DURATION.base);
  * expanded with `children`, the rest are one-line titles.
  */
 export function StepList({ steps, current, children }: StepListProps) {
-  const { palette } = useDesign();
+  const { palette, isDark } = useDesign();
   const fill = useTransition('base', 'backgroundColor');
   return (
     <View accessibilityRole="list">
@@ -85,7 +85,10 @@ export function StepList({ steps, current, children }: StepListProps) {
                   styles.marker,
                   fill,
                   done && { backgroundColor: palette.action },
-                  active && { backgroundColor: palette.panel },
+                  active && {
+                    backgroundColor: palette.panel,
+                    ...(isDark && { borderWidth: 2, borderColor: palette.action }),
+                  },
                   !done &&
                     !active && {
                       backgroundColor: 'transparent',

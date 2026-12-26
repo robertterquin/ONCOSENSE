@@ -25,8 +25,15 @@ const highContrastThemes: [string, Palette][] = [
 const AAA_TEXT_PAIRS: [fg: keyof Palette, bg: keyof Palette][] = [
   ['ink', 'ground'],
   ['ink', 'surface'],
+  ['ink', 'raised'],
   ['muted', 'ground'],
   ['muted', 'surface'],
+  ['action', 'surface'],
+  ['onAction', 'action'],
+  ['onPanel', 'panel'],
+  ['panel', 'onPanel'],
+  ['help', 'surface'],
+  ['danger', 'surface'],
 ];
 
 describe('contrastRatio', () => {
