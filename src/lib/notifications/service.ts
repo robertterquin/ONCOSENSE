@@ -35,7 +35,6 @@ import {
   isCurrentReminder,
   isScheduledPrefType,
   remindersForType,
-  screeningReminder,
   type ScheduledPrefType,
   type SelfCheckPlan,
 } from './reminders';
@@ -334,17 +333,6 @@ export async function clearAccountNotifications(): Promise<void> {
       console.warn('Failed to clear account notifications', error);
     }
   });
-}
-
-/** A one-off screening reminder (`scheduleScreeningReminder`). */
-export async function scheduleScreeningReminder(
-  id: string,
-  title: string,
-  message: string,
-  date: Date,
-): Promise<void> {
-  if (!REMINDERS_SUPPORTED || !(await device.hasPermission())) return;
-  await device.scheduleReminder(screeningReminder(id, title, message, date));
 }
 
 /** Shows a notification now (development screen only). */

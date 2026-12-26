@@ -1,5 +1,4 @@
 import type { QuestionFilters } from '@/api/community';
-import type { ResourceType } from '@/types/resource';
 
 /**
  * All TanStack Query keys in one place. Per-user data includes the user id, so
@@ -13,7 +12,6 @@ export const queryKeys = {
   selfCheckGuide: (id: string) => ['prevention', 'guide', id] as const,
 
   resourcesByCategory: ['resources', 'byCategory'] as const,
-  resourcesByType: (type: ResourceType) => ['resources', 'type', type] as const,
 
   questions: (userId: string | null, filters: QuestionFilters = {}) =>
     ['forum', userId, 'questions', filters] as const,

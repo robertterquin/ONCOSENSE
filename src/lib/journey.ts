@@ -29,17 +29,6 @@ export function currentStreak(entries: JourneyEntry[], now: Date = new Date()): 
   return streak;
 }
 
-function recentEntries(entries: JourneyEntry[], days: number, now: Date): JourneyEntry[] {
-  const since = now.getTime() - days * 86_400_000;
-  return entries.filter((entry) => entry.date.getTime() > since);
-}
-
-export function averagePain(entries: JourneyEntry[], days: number, now: Date = new Date()): number {
-  const recent = recentEntries(entries, days, now);
-  if (recent.length === 0) return 0;
-  return recent.reduce((sum, entry) => sum + entry.painLevel, 0) / recent.length;
-}
-
 /** Top 10 symptoms by how many entries mention them. */
 export function mostCommonSymptoms(entries: JourneyEntry[]): [string, number][] {
   const counts = new Map<string, number>();

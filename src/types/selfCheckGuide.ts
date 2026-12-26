@@ -42,14 +42,16 @@ function jsonArray(value: unknown): unknown[] | null {
 }
 
 export function selfCheckGuideFromRow(row: Row): SelfCheckGuide {
-  const steps = (jsonArray(row.steps) ?? []).map((item) => {
+  const steps: SelfCheckStep[] = [];
+  for (const item of jsonArray(row.steps) ?? []) {
+    if (!item || typeof item !== 'object') continue;
     const step = item as Row;
-    return {
-      step: step.step as number,
+    steps.push({
+      step: numberOr(step, 'step', steps.length + 1),
       instruction: requireString(step, 'instruction'),
       detail: requireString(step, 'detail'),
-    };
-  });
+    });
+  }
   const warningSigns = jsonArray(row.warning_signs)?.map(String) ?? null;
 
   return {

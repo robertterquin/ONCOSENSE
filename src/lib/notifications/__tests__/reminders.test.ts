@@ -6,7 +6,6 @@ import {
   SCHEDULED_PREF_TYPES,
   isCurrentReminder,
   remindersForType,
-  screeningReminder,
   toExpoWeekday,
 } from '../reminders';
 
@@ -83,8 +82,7 @@ describe('reminder schedule', () => {
 describe('isCurrentReminder', () => {
   it('keeps current reminders and flags removed ones', () => {
     for (const reminder of all) expect(isCurrentReminder(reminder.identifier)).toBe(true);
-    const screening = screeningReminder('s1', 'Mammogram', 'Tomorrow', new Date(2026, 10, 1));
-    expect(isCurrentReminder(screening.identifier)).toBe(true);
+    expect(isCurrentReminder('screening-s1')).toBe(true);
     for (const removed of ['daily-tip', 'hydration-08', 'movement-12', 'sun-protection']) {
       expect(isCurrentReminder(removed)).toBe(false);
     }

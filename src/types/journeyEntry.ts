@@ -1,6 +1,6 @@
 import { parseDbTimestamp, toDbTimestamp } from '@/lib/dates';
 
-import { booleanOr, optionalString, requireString, stringArray, type Row } from './row';
+import { booleanOr, numberOr, optionalString, requireString, stringArray, type Row } from './row';
 
 /** A daily journal entry in the journey tracker. */
 export type JourneyEntry = {
@@ -24,10 +24,10 @@ export function journeyEntryFromRow(row: Row): JourneyEntry {
   return {
     id: requireString(row, 'id'),
     date: parseDbTimestamp(requireString(row, 'date')),
-    moodLevel: row.mood_level as number,
-    painLevel: row.pain_level as number,
-    energyLevel: row.energy_level as number,
-    sleepQuality: row.sleep_quality as number,
+    moodLevel: numberOr(row, 'mood_level', 3),
+    painLevel: numberOr(row, 'pain_level', 0),
+    energyLevel: numberOr(row, 'energy_level', 5),
+    sleepQuality: numberOr(row, 'sleep_quality', 3),
     symptoms: stringArray(row, 'symptoms'),
     notes: optionalString(row, 'notes'),
     appointmentNotes: optionalString(row, 'appointment_notes'),

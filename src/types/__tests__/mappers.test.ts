@@ -102,6 +102,14 @@ describe('selfCheckGuideFromRow', () => {
     expect(result.steps[0].instruction).toBe('Look');
     expect(result.warningSigns).toBeNull();
   });
+
+  it('defaults non-numeric step numbers and ignores malformed step items', () => {
+    const result = selfCheckGuideFromRow({
+      ...guide,
+      steps: [null, { step: 'bad', instruction: 'Check', detail: 'Look closely' }],
+    });
+    expect(result.steps).toEqual([{ step: 1, instruction: 'Check', detail: 'Look closely' }]);
+  });
 });
 
 describe('journey models', () => {
@@ -122,6 +130,23 @@ describe('journey models', () => {
     expect(entry.date.getDate()).toBe(22);
     expect(entry.date.getHours()).toBe(20);
     expect(journeyEntryToRow(entry)).toEqual({ ...row, date: '2026-10-22T20:30:00.000' });
+  });
+
+  it('falls back safely when numeric journal columns are missing or invalid', () => {
+    const entry = journeyEntryFromRow({
+      id: '1761136200001',
+      date: '2026-10-22T20:30:00+00:00',
+      mood_level: null,
+      pain_level: undefined,
+      energy_level: 'high',
+      sleep_quality: null,
+    });
+    expect(entry).toMatchObject({
+      moodLevel: 3,
+      painLevel: 0,
+      energyLevel: 5,
+      sleepQuality: 3,
+    });
   });
 
   it('parses treatment types by name or old numeric index', () => {

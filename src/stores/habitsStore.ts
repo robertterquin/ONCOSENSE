@@ -30,8 +30,6 @@ type HabitsStore = {
   toggleDone: (habitId: string, date?: Date) => boolean;
   /** Check if a habit is completed on a given date. */
   isDone: (habitId: string, date?: Date) => boolean;
-  /** Number of habits completed on a given date. */
-  completedCount: (date?: Date) => number;
   /** A once-only habit (a vaccine): done on any day. */
   isDoneEver: (habitId: string) => boolean;
   /** Ticks a once-only habit today, or clears it from every day. */
@@ -76,11 +74,6 @@ export const useHabitsStore = create<HabitsStore>()(
       isDone: (habitId, date = new Date()) => {
         const key = toDayKey(date);
         return (get().completedByDate[key] ?? []).includes(habitId);
-      },
-
-      completedCount: (date = new Date()) => {
-        const key = toDayKey(date);
-        return (get().completedByDate[key] ?? []).length;
       },
 
       isDoneEver: (habitId) =>

@@ -163,24 +163,6 @@ function weeklyTipReminder(
   };
 }
 
-/** A one-off screening reminder (`scheduleScreeningReminder`). */
-export function screeningReminder(
-  id: string,
-  title: string,
-  message: string,
-  date: Date,
-): ReminderRequest {
-  return {
-    identifier: `screening-${id}`,
-    title,
-    body: message,
-    channelId: 'screening_reminders',
-    color: lightPalette.action,
-    data: { type: NotificationKind.screening, payload: `${NotificationKind.screening}:${id}` },
-    trigger: { kind: 'date', date },
-  };
-}
-
 /** The evening before an appointment (6:00 PM unless changed), or null once that has passed. */
 export function appointmentReminderDate(
   startsAt: Date,
